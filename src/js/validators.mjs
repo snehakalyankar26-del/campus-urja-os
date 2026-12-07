@@ -7,6 +7,32 @@ const SAFE_ROOM_ID_RE = /^[A-Z0-9-]{3,24}$/;
 const SAFE_REPORTER_RE = /^[a-zA-Z0-9._\-\s@/]{2,40}$/;
 const SAFE_DECISION_ID_RE = /^(PHANTOM|MERGE|SOLAR|HVAC)-[A-Z0-9-]{3,40}$/;
 
+const IMPACT_FIELD_SPECS = [
+  {
+    key: 'classrooms',
+    min: 1,
+    max: 500,
+    fallback: 36,
+    msg: 'Classrooms must be between 1 and 500.',
+  },
+  { key: 'labs', min: 0, max: 200, fallback: 14, msg: 'Labs must be between 0 and 200.' },
+  { key: 'solarKw', min: 0, max: 2000, fallback: 95, msg: 'Solar kW must be between 0 and 2000.' },
+  {
+    key: 'tariffInr',
+    min: 2,
+    max: 25,
+    fallback: 8.2,
+    msg: 'Tariff must be between ₹2 and ₹25 per kWh.',
+  },
+  {
+    key: 'workingDays',
+    min: 1,
+    max: 31,
+    fallback: 24,
+    msg: 'Working days must be between 1 and 31.',
+  },
+];
+
 /**
  * Escapes HTML special characters to prevent XSS if rendered inside markup.
  * @param {unknown} value
@@ -31,9 +57,7 @@ export function escapeHtml(value) {
  */
 export function clampNumber(raw, min, max, fallback) {
   const num = Number(raw);
-  if (!Number.isFinite(num)) {
-    return fallback;
-  }
+  if (!Number.isFinite(num)) return fallback;
   return Math.min(max, Math.max(min, num));
 }
 
@@ -94,6 +118,24 @@ export function validateContextInput(input) {
   };
 }
 
+function normalizeTicketFields(payload) {
+  return {
+    roomId: String(payload.roomId ?? '')
+      .trim()
+      .toUpperCase(),
+    issueId: String(payload.issueId ?? '').trim(),
+    severity: String(payload.severity ?? '')
+      .trim()
+      .toLowerCase(),
+    reporterId: String(payload.reporterId ?? '').trim(),
+    notes: escapeHtml(
+      String(payload.notes ?? '')
+        .trim()
+        .slice(0, 220)
+    ),
+  };
+}
+
 /**
  * Validates a QR maintenance / phantom-load report submission.
  * @param {Record<string, unknown>} payload
@@ -102,57 +144,34 @@ export function validateContextInput(input) {
  * @returns {{ valid: boolean, errors: string[], sanitized: Object|null }}
  */
 export function validateTicketInput(payload, allowedRoomIds, allowedIssueIds) {
-  const errors = [];
   if (!payload || typeof payload !== 'object') {
     return { valid: false, errors: ['Invalid ticket payload.'], sanitized: null };
   }
 
-  const roomId = String(payload.roomId ?? '')
-    .trim()
-    .toUpperCase();
-  const issueId = String(payload.issueId ?? '').trim();
-  const severity = String(payload.severity ?? '')
-    .trim()
-    .toLowerCase();
-  const reporterId = String(payload.reporterId ?? '').trim();
-  const notes = escapeHtml(
-    String(payload.notes ?? '')
-      .trim()
-      .slice(0, 220)
-  );
+  const sanitized = normalizeTicketFields(payload);
+  const errors = [];
+  const roomAllowed = allowedRoomIds.size === 0 || allowedRoomIds.has(sanitized.roomId);
 
-  if (!SAFE_ROOM_ID_RE.test(roomId) || (allowedRoomIds.size > 0 && !allowedRoomIds.has(roomId))) {
+  if (!SAFE_ROOM_ID_RE.test(sanitized.roomId) || !roomAllowed) {
     errors.push('Select a valid campus room code.');
   }
-  if (!allowedIssueIds.has(issueId)) {
+  if (!allowedIssueIds.has(sanitized.issueId)) {
     errors.push('Select a valid issue category.');
   }
-  if (!['low', 'medium', 'high'].includes(severity)) {
+  if (!['low', 'medium', 'high'].includes(sanitized.severity)) {
     errors.push('Severity must be low, medium, or high.');
   }
-  if (!SAFE_REPORTER_RE.test(reporterId)) {
+  if (!SAFE_REPORTER_RE.test(sanitized.reporterId)) {
     errors.push('Campus ID/Role must be 2–40 safe alphanumeric characters.');
   }
 
-  if (errors.length > 0) {
-    return { valid: false, errors, sanitized: null };
-  }
-
-  return {
-    valid: true,
-    errors: [],
-    sanitized: {
-      roomId,
-      issueId,
-      severity,
-      reporterId,
-      notes,
-    },
-  };
+  return errors.length > 0
+    ? { valid: false, errors, sanitized: null }
+    : { valid: true, errors: [], sanitized };
 }
 
 /**
- * Validates Impact Calculator inputs.
+ * Validates Impact Calculator inputs via a declarative bounds table.
  * @param {Record<string, unknown>} input
  * @returns {{ valid: boolean, data: { classrooms: number, labs: number, solarKw: number, tariffInr: number, workingDays: number }, errors: string[] }}
  */
@@ -166,37 +185,14 @@ export function validateImpactInput(input) {
   }
 
   const errors = [];
-  const classrooms = Number(input.classrooms);
-  const labs = Number(input.labs);
-  const solarKw = Number(input.solarKw);
-  const tariffInr = Number(input.tariffInr);
-  const workingDays = Number(input.workingDays);
-
-  if (!Number.isFinite(classrooms) || classrooms < 1 || classrooms > 500) {
-    errors.push('Classrooms must be between 1 and 500.');
-  }
-  if (!Number.isFinite(labs) || labs < 0 || labs > 200) {
-    errors.push('Labs must be between 0 and 200.');
-  }
-  if (!Number.isFinite(solarKw) || solarKw < 0 || solarKw > 2000) {
-    errors.push('Solar kW must be between 0 and 2000.');
-  }
-  if (!Number.isFinite(tariffInr) || tariffInr < 2 || tariffInr > 25) {
-    errors.push('Tariff must be between ₹2 and ₹25 per kWh.');
-  }
-  if (!Number.isFinite(workingDays) || workingDays < 1 || workingDays > 31) {
-    errors.push('Working days must be between 1 and 31.');
+  const data = {};
+  for (const spec of IMPACT_FIELD_SPECS) {
+    const val = Number(input[spec.key]);
+    if (!Number.isFinite(val) || val < spec.min || val > spec.max) {
+      errors.push(spec.msg);
+    }
+    data[spec.key] = clampNumber(val, spec.min, spec.max, spec.fallback);
   }
 
-  return {
-    valid: errors.length === 0,
-    data: {
-      classrooms: clampNumber(classrooms, 1, 500, 36),
-      labs: clampNumber(labs, 0, 200, 14),
-      solarKw: clampNumber(solarKw, 0, 2000, 95),
-      tariffInr: clampNumber(tariffInr, 2, 25, 8.2),
-      workingDays: clampNumber(workingDays, 1, 31, 24),
-    },
-    errors,
-  };
+  return { valid: errors.length === 0, data, errors };
 }

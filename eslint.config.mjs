@@ -33,6 +33,18 @@ export default [
       eqeqeq: ['error', 'always'],
       'prefer-const': 'error',
       'no-var': 'error',
+      'no-nested-ternary': 'error',
+      'object-shorthand': 'error',
+      complexity: ['error', 12],
+      'max-depth': ['error', 3],
+      'max-lines-per-function': ['error', { max: 65, skipBlankLines: true, skipComments: true }],
+    },
+  },
+  {
+    files: ['tests/**/*.mjs'],
+    rules: {
+      'max-lines-per-function': 'off',
+      complexity: 'off',
     },
   },
 ];

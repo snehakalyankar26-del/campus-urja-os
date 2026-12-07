@@ -39,10 +39,9 @@ function getEl(id) {
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', state.theme);
   const btn = getEl('themeToggleBtn');
-  if (btn) {
-    btn.setAttribute('aria-pressed', String(state.theme === 'dark'));
-    btn.textContent = state.theme === 'dark' ? '☀ Light' : '🌙 Dark';
-  }
+  if (!btn) return;
+  btn.setAttribute('aria-pressed', String(state.theme === 'dark'));
+  btn.textContent = state.theme === 'dark' ? '☀ Light' : '🌙 Dark';
 }
 
 function updateNetworkBadge() {
@@ -70,6 +69,17 @@ function paintChartsIfReady() {
       getEl('blockTableBody')
     );
   });
+}
+
+function handleDecisionToggle(id) {
+  if (state.appliedIds.includes(id)) {
+    state.appliedIds = state.appliedIds.filter((item) => item !== id);
+  } else {
+    state.appliedIds = [...state.appliedIds, id];
+    state.greenCredits += 15;
+  }
+  saveAppState(state);
+  renderOptimizer();
 }
 
 function renderOptimizer() {
@@ -110,16 +120,7 @@ function renderOptimizer() {
   }
 
   paintChartsIfReady();
-  renderDecisionsDom(getEl('decisionsList'), result.decisions, state.lang, (id) => {
-    if (state.appliedIds.includes(id)) {
-      state.appliedIds = state.appliedIds.filter((item) => item !== id);
-    } else {
-      state.appliedIds = [...state.appliedIds, id];
-      state.greenCredits += 15;
-    }
-    saveAppState(state);
-    renderOptimizer();
-  });
+  renderDecisionsDom(getEl('decisionsList'), result.decisions, state.lang, handleDecisionToggle);
 }
 
 function renderImpact() {
@@ -211,9 +212,7 @@ function handleTicketSubmit(event) {
   const { tickets, deduplicated } = enqueueTicket(state.tickets, triaged, online);
 
   state.tickets = tickets;
-  if (!deduplicated) {
-    state.greenCredits += triaged.creditsEarned;
-  }
+  if (!deduplicated) state.greenCredits += triaged.creditsEarned;
   saveAppState(state);
 
   feedbackEl.textContent = deduplicated
@@ -285,42 +284,33 @@ function initObservers() {
   const revealObserver = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          revealObserver.unobserve(entry.target);
-        }
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add('is-visible');
+        revealObserver.unobserve(entry.target);
       }
     },
     { threshold: 0.05 }
   );
   revealNodes.forEach((n) => revealObserver.observe(n));
 
-  if (impactSection) {
-    const chartObserver = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          chartsVisible = true;
-          paintChartsIfReady();
-          chartObserver.disconnect();
-        }
-      },
-      { rootMargin: '200px 0px' }
-    );
-    chartObserver.observe(impactSection);
-  } else {
+  if (!impactSection) {
     chartsVisible = true;
+    return;
   }
+
+  const chartObserver = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      chartsVisible = true;
+      paintChartsIfReady();
+      chartObserver.disconnect();
+    },
+    { rootMargin: '200px 0px' }
+  );
+  chartObserver.observe(impactSection);
 }
 
-function registerServiceWorker() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      // Service worker registration may fail on unsupported preview protocols
-    });
-  }
-}
-
-function bindEvents() {
+function bindNavAndPreferences() {
   const menuBtn = getEl('menuToggleBtn');
   const nav = getEl('primaryNav');
   menuBtn?.addEventListener('click', () => {
@@ -351,12 +341,13 @@ function bindEvents() {
     saveAppState(state);
     applyTheme();
   });
+}
 
+function bindControlsAndForms() {
   const debouncedOptimizerUpdate = debounce(() => {
     renderOptimizer();
     renderImpact();
   }, 45);
-
   ['ambientTempInput', 'solarCapInput', 'attendanceInput'].forEach((id) => {
     getEl(id)?.addEventListener('input', debouncedOptimizerUpdate);
   });
@@ -386,7 +377,6 @@ function bindEvents() {
 
   getEl('ticketForm')?.addEventListener('submit', handleTicketSubmit);
   getEl('syncQueueBtn')?.addEventListener('click', handleSyncQueue);
-
   window.addEventListener('online', updateNetworkBadge);
   window.addEventListener('offline', updateNetworkBadge);
 }
@@ -396,12 +386,15 @@ function init() {
   applyTheme();
   applyLanguageToDom(state.lang, ALLOWED_ISSUES);
   updateNetworkBadge();
-  bindEvents();
+  bindNavAndPreferences();
+  bindControlsAndForms();
   initObservers();
   renderOptimizer();
   renderTicketsDom(getEl('ticketList'), getEl('syncQueueBtn'), state.tickets, state.lang);
   renderImpact();
-  registerServiceWorker();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 }
 
 init();

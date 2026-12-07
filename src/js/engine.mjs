@@ -75,13 +75,78 @@ function getSlotSlab(slotId) {
   return TOD_SLABS[slot?.slabId ?? 'normal'];
 }
 
-/**
- * Finds safe, accessibility-preserving room/lab merge recommendations.
- * @param {Array<Object>} scaledRooms
- * @param {number} thermalFactor
- * @param {Set<string>} appliedIds
- * @returns {Array<Object>}
- */
+function createPhantomDecision(room, thermalFactor, appliedIds) {
+  const wasteKw = computeRoomDemandKw(room, thermalFactor, 0);
+  const slab = getSlotSlab(room.slotId);
+  const id = `PHANTOM-${room.id}`;
+  return {
+    id,
+    type: 'phantom_shutdown',
+    priorityScore: 94,
+    roomId: room.id,
+    targetRoomId: null,
+    block: room.block,
+    title: `Shut down idle ${room.name} (${room.slotId})`,
+    rationale: `0 students scheduled, yet HVAC & standby lights pull ${wasteKw} kW.`,
+    kwSaved: wasteKw,
+    inrSavedPerDay: Number((wasteKw * SLOT_DURATION_HOURS * slab.effectiveTariffInr).toFixed(0)),
+    applied: appliedIds.has(id),
+  };
+}
+
+function buildMergeDecision(donor, host, thermalFactor, appliedIds) {
+  const combined = donor.effectivePresent + host.effectivePresent;
+  const maxAllowed = Math.floor(host.capacity * MERGE_CAPACITY_CEILING_RATIO);
+  const wheelchairOk = !donor.wheelchairAccess || host.wheelchairAccess;
+  if (combined > maxAllowed || !wheelchairOk) return null;
+
+  const donorKw = computeRoomDemandKw(donor, thermalFactor, donor.effectivePresent);
+  const carryover = donor.equipmentKw * ENERGY_MODEL_CONSTANTS.donorEquipCarryoverRatio;
+  const netKwSaved = Number(
+    Math.max(ENERGY_MODEL_CONSTANTS.minMergeSavingsKw, donorKw - carryover).toFixed(2)
+  );
+  const slab = getSlotSlab(donor.slotId);
+  const id = `MERGE-${donor.id}-${host.id}`;
+
+  return {
+    id,
+    type: 'room_merge',
+    priorityScore: 86,
+    roomId: donor.id,
+    targetRoomId: host.id,
+    block: donor.block,
+    title: `Merge ${donor.name} → ${host.name} (${donor.slotId})`,
+    rationale: `Combined ${combined}/${host.capacity} seats (≤90% comfort cap, accessible). Powers down ${donor.id}.`,
+    kwSaved: netKwSaved,
+    inrSavedPerDay: Number((netKwSaved * SLOT_DURATION_HOURS * slab.effectiveTariffInr).toFixed(0)),
+    applied: appliedIds.has(id),
+  };
+}
+
+function pairSlotGroup(group, consumedIds, thermalFactor, appliedIds) {
+  const decisions = [];
+  group.sort((a, b) => a.effectivePresent - b.effectivePresent);
+
+  for (let i = 0; i < group.length; i += 1) {
+    const donor = group[i];
+    if (consumedIds.has(donor.id)) continue;
+
+    for (let j = group.length - 1; j > i; j -= 1) {
+      const host = group[j];
+      if (consumedIds.has(host.id)) continue;
+
+      const decision = buildMergeDecision(donor, host, thermalFactor, appliedIds);
+      if (!decision) continue;
+
+      consumedIds.add(donor.id);
+      consumedIds.add(host.id);
+      decisions.push(decision);
+      break;
+    }
+  }
+  return decisions;
+}
+
 function findConsolidationDecisions(scaledRooms, thermalFactor, appliedIds) {
   const decisions = [];
   const consumedIds = new Set();
@@ -89,27 +154,9 @@ function findConsolidationDecisions(scaledRooms, thermalFactor, appliedIds) {
 
   for (const room of scaledRooms) {
     if (room.effectivePresent === 0) {
-      const wasteKw = computeRoomDemandKw(room, thermalFactor, 0);
-      const slab = getSlotSlab(room.slotId);
-      const id = `PHANTOM-${room.id}`;
-      decisions.push({
-        id,
-        type: 'phantom_shutdown',
-        priorityScore: 94,
-        roomId: room.id,
-        targetRoomId: null,
-        block: room.block,
-        title: `Shut down idle ${room.name} (${room.slotId})`,
-        rationale: `0 students scheduled, yet HVAC & standby lights pull ${wasteKw} kW.`,
-        kwSaved: wasteKw,
-        inrSavedPerDay: Number(
-          (wasteKw * SLOT_DURATION_HOURS * slab.effectiveTariffInr).toFixed(0)
-        ),
-        applied: appliedIds.has(id),
-      });
+      decisions.push(createPhantomDecision(room, thermalFactor, appliedIds));
       continue;
     }
-
     if (room.heavyBatchLoad) continue;
     const key = `${room.slotId}::${room.roomType}`;
     const bucket = bySlotAndType.get(key) ?? [];
@@ -118,69 +165,16 @@ function findConsolidationDecisions(scaledRooms, thermalFactor, appliedIds) {
   }
 
   for (const group of bySlotAndType.values()) {
-    if (group.length < 2) continue;
-    group.sort((a, b) => a.effectivePresent - b.effectivePresent);
-
-    for (let i = 0; i < group.length; i += 1) {
-      const donor = group[i];
-      if (consumedIds.has(donor.id)) continue;
-
-      for (let j = group.length - 1; j > i; j -= 1) {
-        const host = group[j];
-        if (consumedIds.has(host.id)) continue;
-
-        const combined = donor.effectivePresent + host.effectivePresent;
-        const maxAllowed = Math.floor(host.capacity * MERGE_CAPACITY_CEILING_RATIO);
-        const wheelchairOk = !donor.wheelchairAccess || host.wheelchairAccess;
-
-        if (combined <= maxAllowed && wheelchairOk) {
-          consumedIds.add(donor.id);
-          consumedIds.add(host.id);
-          const donorKw = computeRoomDemandKw(donor, thermalFactor, donor.effectivePresent);
-          const carryover = donor.equipmentKw * ENERGY_MODEL_CONSTANTS.donorEquipCarryoverRatio;
-          const netKwSaved = Number(
-            Math.max(ENERGY_MODEL_CONSTANTS.minMergeSavingsKw, donorKw - carryover).toFixed(2)
-          );
-          const slab = getSlotSlab(donor.slotId);
-          const id = `MERGE-${donor.id}-${host.id}`;
-
-          decisions.push({
-            id,
-            type: 'room_merge',
-            priorityScore: 86,
-            roomId: donor.id,
-            targetRoomId: host.id,
-            block: donor.block,
-            title: `Merge ${donor.name} → ${host.name} (${donor.slotId})`,
-            rationale: `Combined ${combined}/${host.capacity} seats (≤90% comfort cap, accessible). Powers down ${donor.id}.`,
-            kwSaved: netKwSaved,
-            inrSavedPerDay: Number(
-              (netKwSaved * SLOT_DURATION_HOURS * slab.effectiveTariffInr).toFixed(0)
-            ),
-            applied: appliedIds.has(id),
-          });
-          break;
-        }
-      }
+    if (group.length >= 2) {
+      decisions.push(...pairSlotGroup(group, consumedIds, thermalFactor, appliedIds));
     }
   }
 
   return decisions;
 }
 
-/**
- * Flags heavy workshop/GPU loads scheduled during expensive peak ToD tariff
- * and recommends shifting them into the Solar Surplus window (11:00–15:00 IST).
- * @param {Array<Object>} scaledRooms
- * @param {number} thermalFactor
- * @param {number} solarCapacityKw
- * @param {Set<string>} appliedIds
- * @returns {Array<Object>}
- */
 function findSolarShiftDecisions(scaledRooms, thermalFactor, solarCapacityKw, appliedIds) {
-  if (solarCapacityKw < MIN_SOLAR_SHIFT_THRESHOLD_KW) {
-    return [];
-  }
+  if (solarCapacityKw < MIN_SOLAR_SHIFT_THRESHOLD_KW) return [];
 
   const decisions = [];
   const peakTariff = TOD_SLABS.peak_evening.effectiveTariffInr;
@@ -213,12 +207,6 @@ function findSolarShiftDecisions(scaledRooms, thermalFactor, solarCapacityKw, ap
   return decisions;
 }
 
-/**
- * Adds adaptive HVAC setpoint guidance when ambient temperature exceeds BEE norm.
- * @param {number} ambientTempC
- * @param {Set<string>} appliedIds
- * @returns {Array<Object>}
- */
 function buildThermalAdvisory(ambientTempC, appliedIds) {
   if (ambientTempC < ENERGY_MODEL_CONSTANTS.beeAmbientThresholdC) return [];
   const id = 'HVAC-SETPOINT-25C';
@@ -254,6 +242,52 @@ function buildThermalAdvisory(ambientTempC, appliedIds) {
   ];
 }
 
+function buildBlockBreakdown(scaledRooms, decisions) {
+  const blockMap = new Map();
+  for (const room of scaledRooms) {
+    const entry = blockMap.get(room.block) ?? { block: room.block, baselineKw: 0, savedKw: 0 };
+    entry.baselineKw = Number((entry.baselineKw + room.currentKw).toFixed(2));
+    blockMap.set(room.block, entry);
+  }
+  for (const d of decisions) {
+    const entry = blockMap.get(d.block);
+    if (entry) {
+      entry.savedKw = Number(Math.min(entry.baselineKw, entry.savedKw + d.kwSaved).toFixed(2));
+    }
+  }
+  return Array.from(blockMap.values()).map((b) => ({
+    block: b.block,
+    baselineKw: b.baselineKw,
+    optimizedKw: Number(Math.max(0, b.baselineKw - b.savedKw).toFixed(2)),
+  }));
+}
+
+function buildHourlySeries(ctx, thermalFactor, decisions) {
+  const savingsShare = decisions.reduce((sum, d) => sum + d.kwSaved, 0);
+  return HOURLY_PROFILE_TEMPLATE.map((pt) => {
+    const demandKw = Number((pt.baselineKw * (0.75 + 0.25 * thermalFactor)).toFixed(1));
+    const solarKw = Number((ctx.solarCapacityKw * pt.solarPeakShare).toFixed(1));
+    const hourNum = Number(pt.hour.slice(0, 2));
+    const activeSavings = hourNum >= 9 && hourNum <= 18 ? savingsShare * 0.72 : savingsShare * 0.15;
+    const optimizedKw = Number(Math.max(12, demandKw - activeSavings).toFixed(1));
+    return { hour: pt.hour, demandKw, optimizedKw, solarKw };
+  });
+}
+
+function computeSolarAlignmentPct(scaledRooms, appliedSet) {
+  let heavyTotalKw = 0;
+  let heavyAlignedKw = 0;
+  for (const r of scaledRooms) {
+    if (!r.heavyBatchLoad) continue;
+    heavyTotalKw += r.currentKw;
+    const isSolarSlot = r.slotId === '11-13' || r.slotId === '13-15';
+    if (isSolarSlot || appliedSet.has(`SOLAR-${r.id}`)) {
+      heavyAlignedKw += r.currentKw;
+    }
+  }
+  return heavyTotalKw > 0 ? Math.round((heavyAlignedKw / heavyTotalKw) * 100) : 100;
+}
+
 /**
  * Main context-aware campus optimizer.
  * @param {Object} rawContext - Ambient temp (C), rooftop solar (kW), attendance (%).
@@ -269,8 +303,11 @@ export function optimizeCampus(rawContext, appliedDecisionIds = [], rooms = DEFA
   const scaledRooms = rooms.map((room) => {
     const effectivePresent =
       room.enrolled === 0 ? 0 : Math.max(1, Math.round((room.enrolled * ctx.attendancePct) / 100));
-    const currentKw = computeRoomDemandKw(room, thermalFactor, effectivePresent);
-    return { ...room, effectivePresent, currentKw };
+    return {
+      ...room,
+      effectivePresent,
+      currentKw: computeRoomDemandKw(room, thermalFactor, effectivePresent),
+    };
   });
 
   const decisions = [
@@ -287,47 +324,6 @@ export function optimizeCampus(rawContext, appliedDecisionIds = [], rooms = DEFA
     .filter((d) => d.applied)
     .reduce((sum, d) => sum + d.inrSavedPerDay, 0);
 
-  const heavyTotalKw = scaledRooms
-    .filter((r) => r.heavyBatchLoad)
-    .reduce((sum, r) => sum + r.currentKw, 0);
-  const heavyAlignedKw = scaledRooms
-    .filter(
-      (r) =>
-        r.heavyBatchLoad &&
-        (r.slotId === '11-13' || r.slotId === '13-15' || appliedSet.has(`SOLAR-${r.id}`))
-    )
-    .reduce((sum, r) => sum + r.currentKw, 0);
-  const solarAlignedPct =
-    heavyTotalKw > 0 ? Math.round((heavyAlignedKw / heavyTotalKw) * 100) : 100;
-
-  const blockMap = new Map();
-  for (const room of scaledRooms) {
-    const entry = blockMap.get(room.block) ?? { block: room.block, baselineKw: 0, savedKw: 0 };
-    entry.baselineKw = Number((entry.baselineKw + room.currentKw).toFixed(2));
-    blockMap.set(room.block, entry);
-  }
-  for (const d of decisions) {
-    const entry = blockMap.get(d.block);
-    if (entry) {
-      entry.savedKw = Number(Math.min(entry.baselineKw, entry.savedKw + d.kwSaved).toFixed(2));
-    }
-  }
-  const blockBreakdown = Array.from(blockMap.values()).map((b) => ({
-    block: b.block,
-    baselineKw: b.baselineKw,
-    optimizedKw: Number(Math.max(0, b.baselineKw - b.savedKw).toFixed(2)),
-  }));
-
-  const savingsShare = decisions.reduce((sum, d) => sum + d.kwSaved, 0);
-  const hourlySeries = HOURLY_PROFILE_TEMPLATE.map((pt) => {
-    const demandKw = Number((pt.baselineKw * (0.75 + 0.25 * thermalFactor)).toFixed(1));
-    const solarKw = Number((ctx.solarCapacityKw * pt.solarPeakShare).toFixed(1));
-    const hourNum = Number(pt.hour.slice(0, 2));
-    const activeSavings = hourNum >= 9 && hourNum <= 18 ? savingsShare * 0.72 : savingsShare * 0.15;
-    const optimizedKw = Number(Math.max(12, demandKw - activeSavings).toFixed(1));
-    return { hour: pt.hour, demandKw, optimizedKw, solarKw };
-  });
-
   return {
     context: ctx,
     thermalFactor,
@@ -336,12 +332,19 @@ export function optimizeCampus(rawContext, appliedDecisionIds = [], rooms = DEFA
       totalAvoidableKw,
       projectedMonthlyInrSaved: Math.round(dailyInrSaved * WORKING_DAYS_PER_MONTH),
       appliedMonthlyInrSaved: Math.round(appliedInrSaved * WORKING_DAYS_PER_MONTH),
-      solarAlignedPct,
+      solarAlignedPct: computeSolarAlignmentPct(scaledRooms, appliedSet),
       decisionCount: decisions.length,
     },
-    blockBreakdown,
-    hourlySeries,
+    blockBreakdown: buildBlockBreakdown(scaledRooms, decisions),
+    hourlySeries: buildHourlySeries(ctx, thermalFactor, decisions),
   };
+}
+
+function mapUrgencyToSla(urgencyScore) {
+  if (urgencyScore >= 78) return { priority: 'P1-CRITICAL', slaLabel: '15 mins' };
+  if (urgencyScore >= 55) return { priority: 'P2-HIGH', slaLabel: '1 hr' };
+  if (urgencyScore >= 35) return { priority: 'P3-MEDIUM', slaLabel: '4 hrs' };
+  return { priority: 'P4-ROUTINE', slaLabel: '24 hrs' };
 }
 
 /**
@@ -357,21 +360,11 @@ export function triageFaultTicket(ticket, tariffInr = DEFAULT_TARIFF_INR_PER_KWH
   const boundedTariff = clampNumber(tariffInr, 2, 25, DEFAULT_TARIFF_INR_PER_KWH);
   const wasteInrPerHour = Number((issue.wasteKw * boundedTariff).toFixed(1));
   const energyImpactScore = Math.min(35, issue.wasteKw * 4.5 + (issue.waterLph > 0 ? 18 : 0));
-  const rawScore = issue.safetyWeight * 0.72 * severityMultiplier + energyImpactScore;
-  const urgencyScore = Math.min(100, Math.round(rawScore));
-
-  let priority = 'P4-ROUTINE';
-  let slaLabel = '24 hrs';
-  if (urgencyScore >= 78) {
-    priority = 'P1-CRITICAL';
-    slaLabel = '15 mins';
-  } else if (urgencyScore >= 55) {
-    priority = 'P2-HIGH';
-    slaLabel = '1 hr';
-  } else if (urgencyScore >= 35) {
-    priority = 'P3-MEDIUM';
-    slaLabel = '4 hrs';
-  }
+  const urgencyScore = Math.min(
+    100,
+    Math.round(issue.safetyWeight * 0.72 * severityMultiplier + energyImpactScore)
+  );
+  const { priority, slaLabel } = mapUrgencyToSla(urgencyScore);
 
   const tokenSuffix = Math.floor(1000 + Math.random() * 9000);
   const creditsEarned = Math.round(issue.baseCredits * severityMultiplier);
