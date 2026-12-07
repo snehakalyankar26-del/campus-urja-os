@@ -38,7 +38,7 @@ Existing commercial smart-campus platforms require **₹15–50 lakh IoT sensor 
 - **Weighted Fault Triage (`triageFaultTicket`):** Blends safety risk weighted by severity (`safetyWeight * 0.72 * severityMultiplier`, where `low: 0.75`, `medium: 1.0`, `high: 1.35`) plus hourly energy/water waste impact (`energyImpactScore`) to prevent hazardous electrical sparking from sitting behind routine projector faults.
 
 ## 7. Technology Stack
-- **Frontend:** Semantic HTML5, Modern CSS3 (WCAG AA Dark/Light themes), Vanilla JavaScript (ES Modules), zero-dependency SVG charts.
+- **Tech & UI:** Indigo (`#3730A3`) & Saffron (`#F59E0B`) WCAG AA design system, Dark/Light mode, `Inter`/`Poppins` typography, responsive 8px grid, trilingual `EN / हिन्दी / मराठी`, PWA (`manifest.webmanifest` + `sw.js`), Netlify Functions (`netlify/functions/optimize.mjs`), and `_redirects` API routing.
 - **Offline PWA:** Web App Manifest (`manifest.webmanifest`) + Cache-First Service Worker (`sw.js`) + `localStorage` outbox queue.
 - **Backend / Serverless:** Netlify Functions (`netlify/functions/optimize.mjs`, Node.js ESM) sharing the pure optimization & validation modules.
 - **Testing:** Native Node.js Test Runner (`node --test`) — zero `node_modules` required.

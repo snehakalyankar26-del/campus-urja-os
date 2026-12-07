@@ -81,6 +81,8 @@ test('calculateCampusImpact produces consistent financial and CO2 figures', () =
 
   assert.ok(impact.monthlyKwhSaved > 5000);
   assert.equal(impact.annualInrSaved, impact.monthlyInrSaved * 12);
+  assert.ok(impact.staffHoursSavedMonth > 40);
+  assert.equal(impact.peopleReached, 40 * 52 + 15 * 35);
   assert.equal(impact.national100CampusesAnnualInr, impact.annualInrSaved * 100);
 });
 

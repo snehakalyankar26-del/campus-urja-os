@@ -373,6 +373,7 @@ export function calculateCampusImpact(rawInput) {
   const annualInrSaved = monthlyInrSaved * 12;
   const monthlyCo2Kg = Math.round(monthlyKwhSaved * GRID_CO2_KG_PER_KWH);
   const staffHoursSavedMonth = Math.round((data.classrooms + data.labs * 1.5) * 0.85);
+  const peopleReached = data.classrooms * 52 + data.labs * 35;
   const national100CampusesAnnualInr = annualInrSaved * 100;
 
   return {
@@ -382,6 +383,7 @@ export function calculateCampusImpact(rawInput) {
     annualInrSaved,
     monthlyCo2Kg,
     staffHoursSavedMonth,
+    peopleReached,
     national100CampusesAnnualInr,
   };
 }

@@ -1,9 +1,9 @@
 /**
  * @fileoverview Offline-first Service Worker for CampusUrja OS PWA.
- * Caches app shell assets so campus staff can log QR faults in dead Wi-Fi zones.
+ * Caches same-origin app shell assets so campus staff can log QR faults in dead Wi-Fi zones.
  */
 
-const CACHE_NAME = 'campus-urja-shell-v1';
+const CACHE_NAME = 'campus-urja-shell-v2';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -39,6 +39,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/.netlify/functions/')) return;
 
   event.respondWith(

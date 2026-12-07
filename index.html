@@ -3,12 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0f766e" />
+    <meta name="theme-color" content="#3730A3" />
     <meta
       name="description"
-      content="CampusUrja OS — Zero-hardware context-aware campus energy optimization, lab consolidation, and offline-first fault triage."
+      content="CampusUrja OS — Zero-hardware Smart Campus twin for Indian colleges. Room consolidation, DISCOM ToD solar shifting, and offline-first trilingual fault triage."
     />
-    <title>CampusUrja OS · Smart Campus Optimizer</title>
+    <title>CampusUrja OS · Zero-Hardware Smart Campus Twin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap"
+    />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./src/assets/icon-192.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./src/css/styles.css" />
@@ -18,10 +24,37 @@
 
     <header class="topbar">
       <div class="topbar-inner">
-        <div class="brand-wrap">
-          <h1 data-i18n="brandTitle">CampusUrja OS</h1>
-          <p data-i18n="brandSubtitle">Zero-Hardware Smart Campus Twin · India</p>
-        </div>
+        <a class="brand-wrap" href="#top">
+          <svg class="brand-logo" viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#3730A3" />
+            <path d="M21 5L11 20h7l-2 11 10-15h-7l2-11z" fill="#F59E0B" />
+          </svg>
+          <div>
+            <span class="brand-title" data-i18n="brandTitle">CampusUrja OS</span>
+            <span class="brand-subtitle" data-i18n="brandSubtitle">
+              Zero-Hardware Smart Campus Twin · India
+            </span>
+          </div>
+        </a>
+
+        <button
+          type="button"
+          id="menuToggleBtn"
+          class="btn btn-secondary menu-toggle"
+          aria-expanded="false"
+          aria-controls="primaryNav"
+          aria-label="Toggle navigation menu"
+        >
+          ☰ Menu
+        </button>
+
+        <nav id="primaryNav" class="nav-links" aria-label="Primary Navigation">
+          <a href="#problem" data-i18n="navProblem">Problem</a>
+          <a href="#how-it-works" data-i18n="navHow">How It Works</a>
+          <a href="#demo" data-i18n="navDemo">Live Demo</a>
+          <a href="#impact" data-i18n="navImpact">Impact</a>
+          <a href="#roadmap" data-i18n="navRoadmap">Roadmap</a>
+        </nav>
 
         <div class="topbar-controls">
           <span id="networkBadge" class="status-badge badge-online" aria-live="polite">
@@ -48,17 +81,25 @@
     </header>
 
     <main id="mainContent" class="main-container">
-      <section class="hero-card" aria-labelledby="heroHeading">
-        <h2 id="heroHeading" data-i18n="heroTitle">
-          Eliminate Campus Phantom Loads Without Buying ₹20L IoT Hardware
-        </h2>
-        <p data-i18n="heroDesc">
-          Context-aware timetable consolidation, DISCOM Time-of-Day solar shifting, and
-          offline-first trilingual fault triage for Indian campuses.
+      <section id="top" class="hero-card reveal">
+        <span class="eyebrow-pill" data-i18n="heroEyebrow">
+          Hack2skill Build Smarter Ecosystems · Campus Vertical
+        </span>
+        <h1 class="hero-title" data-i18n="heroTitle">
+          Cut Campus Electricity Waste 25% Without Buying ₹20L IoT Sensors
+        </h1>
+        <p class="hero-desc" data-i18n="heroDesc">
+          One-line Twin: CampusUrja OS fuses academic timetables, MSEDCL Time-of-Day tariffs,
+          weather, and rooftop solar into automated lab merges, peak shifts, and offline EN/HI/MR QR
+          fault triage.
         </p>
+        <div class="btn-row hero-cta">
+          <a href="#demo" class="btn btn-primary" data-i18n="ctaOptimizer">Launch Live Optimizer</a>
+          <a href="#triageCard" class="btn btn-accent" data-i18n="ctaQr">Log QR Fault</a>
+        </div>
       </section>
 
-      <section class="kpi-grid" aria-label="Live Campus Metrics">
+      <section class="kpi-grid reveal" aria-label="Live Campus Metrics">
         <article class="kpi-card">
           <span class="kpi-label" data-i18n="kpiSavings">Projected Monthly Savings</span>
           <strong id="kpiMonthlyInr" class="kpi-value">₹0</strong>
@@ -77,86 +118,157 @@
         </article>
       </section>
 
-      <section class="panel" aria-labelledby="contextHeading">
-        <h3 id="contextHeading" data-i18n="contextTitle">Live Campus Context Controls</h3>
-        <div class="controls-row">
-          <div class="field">
-            <div class="range-header">
-              <label for="ambientTempInput" data-i18n="labelAmbientTemp">Ambient Temp (°C)</label>
-              <span id="ambientTempValue">34°C</span>
+      <section id="problem" class="section-block reveal" aria-labelledby="problemHeading">
+        <div class="section-head">
+          <h2 id="problemHeading" data-i18n="problemTitle">
+            The ₹20L Smart-Campus Gap in Indian Colleges
+          </h2>
+          <p class="muted-text" data-i18n="problemSubtitle">
+            Verifiable Indian institutional benchmarks show massive avoidable energy loss—while
+            commercial IoT hardware prices out Tier-2/3 campuses.
+          </p>
+        </div>
+        <div class="grid-3">
+          <article class="panel stat-card">
+            <span class="stat-num">20–30%</span>
+            <h3>Institutional Electricity Waste</h3>
+            <p>
+              Indian educational buildings can cut electricity use by 20–30% through operational
+              scheduling and eliminating empty-room HVAC/standby PC loads.
+            </p>
+            <span class="source-tag">Source: Bureau of Energy Efficiency (BEE), Govt. of India</span>
+          </article>
+          <article class="panel stat-card">
+            <span class="stat-num">₹15–50L</span>
+            <h3>Prohibitive IoT Capex Barrier</h3>
+            <p>
+              Retrofitting 50+ classrooms and engineering labs with smart sub-meters and controllers
+              exceeds annual maintenance budgets for most Tier-2/3 colleges.
+            </p>
+            <span class="source-tag">Target: AICTE Clean &amp; Smart Campus Mandate</span>
+          </article>
+          <article class="panel stat-card">
+            <span class="stat-num">0.716 kg</span>
+            <h3>CO₂ Emitted per kWh Wasted</h3>
+            <p>
+              Every unnecessary kilowatt-hour drawn during evening peak ToD tariffs (₹10.80/kWh)
+              inflates both college fees and national carbon footprint.
+            </p>
+            <span class="source-tag">Source: Central Electricity Authority (CEA India)</span>
+          </article>
+        </div>
+      </section>
+
+      <section id="how-it-works" class="section-block reveal" aria-labelledby="howHeading">
+        <div class="section-head">
+          <h2 id="howHeading" data-i18n="solutionTitle">
+            Our Zero-Hardware Solution &amp; 4-Step Workflow
+          </h2>
+          <p class="muted-text" data-i18n="solutionSubtitle">
+            Instead of costly smart meters, CampusUrja OS creates a live digital twin from data
+            every college already owns.
+          </p>
+        </div>
+        <div class="grid-4">
+          <article class="panel step-card">
+            <span class="step-badge">01</span>
+            <svg class="step-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V10h14v10Z"
+              />
+            </svg>
+            <h3>Ingest Context</h3>
+            <p>Combines timetable slots, room capacities, solar kW, and ambient temperature.</p>
+          </article>
+          <article class="panel step-card">
+            <span class="step-badge">02</span>
+            <svg class="step-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M12 2a7 7 0 0 0-7 7c0 2.6 1.4 4.8 3.5 6v2a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-2c2.1-1.2 3.5-3.4 3.5-6a7 7 0 0 0-7-7Zm-2 18h4v2h-4v-2Z"
+              />
+            </svg>
+            <h3>Consolidate &amp; Shift</h3>
+            <p>Merges half-empty labs safely (≤90% cap, wheelchair-safe) &amp; shifts loads to solar.</p>
+          </article>
+          <article class="panel step-card">
+            <span class="step-badge">03</span>
+            <svg class="step-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v8h-8V3Zm2 2v4h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm11 0h2v2h-2v-2Zm3 0h2v2h-2v-2Zm-3 3h2v3h-2v-3Zm3 1h2v2h-2v-2Z"
+              />
+            </svg>
+            <h3>Offline QR Triage</h3>
+            <p>Students &amp; staff log faults in EN/HI/MR without Wi-Fi; routes P1–P4 SLAs.</p>
+          </article>
+          <article class="panel step-card">
+            <span class="step-badge">04</span>
+            <svg class="step-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M3 17h4v4H3v-4Zm7-6h4v10h-4V11Zm7-6h4v16h-4V5Z"
+              />
+            </svg>
+            <h3>Track ₹ &amp; CO₂</h3>
+            <p>Live charts and AICTE-ready impact reports verify monthly savings immediately.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="demo" class="section-block reveal" aria-labelledby="contextHeading">
+        <div class="panel">
+          <h2 id="contextHeading" data-i18n="contextTitle">Live Campus Context Controls</h2>
+          <div class="controls-row">
+            <div class="field">
+              <div class="range-header">
+                <label for="ambientTempInput" data-i18n="labelAmbientTemp">Ambient Temp (°C)</label>
+                <span id="ambientTempValue">34°C</span>
+              </div>
+              <input id="ambientTempInput" type="range" min="16" max="46" value="34" />
             </div>
-            <input id="ambientTempInput" type="range" min="16" max="46" value="34" />
+
+            <div class="field">
+              <div class="range-header">
+                <label for="solarCapInput" data-i18n="labelSolarCap">Rooftop Solar (kW)</label>
+                <span id="solarCapValue">95 kW</span>
+              </div>
+              <input id="solarCapInput" type="range" min="0" max="250" step="5" value="95" />
+            </div>
+
+            <div class="field">
+              <div class="range-header">
+                <label for="attendanceInput" data-i18n="labelAttendance">Attendance Factor (%)</label>
+                <span id="attendanceValue">72%</span>
+              </div>
+              <input id="attendanceInput" type="range" min="20" max="100" step="2" value="72" />
+            </div>
           </div>
 
-          <div class="field">
-            <div class="range-header">
-              <label for="solarCapInput" data-i18n="labelSolarCap">Rooftop Solar (kW)</label>
-              <span id="solarCapValue">95 kW</span>
-            </div>
-            <input id="solarCapInput" type="range" min="0" max="250" step="5" value="95" />
+          <div class="btn-row">
+            <button type="button" id="recomputeBtn" class="btn btn-primary" data-i18n="btnRunOptimizer">
+              Recompute Smart Plan
+            </button>
+            <button type="button" id="verifyApiBtn" class="btn btn-secondary" data-i18n="btnSyncServer">
+              Verify via Serverless API
+            </button>
+            <button type="button" id="resetDemoBtn" class="btn btn-secondary" data-i18n="btnResetDemo">
+              Reset Demo State
+            </button>
+            <span id="apiStatusMsg" class="muted-text" aria-live="polite"></span>
           </div>
-
-          <div class="field">
-            <div class="range-header">
-              <label for="attendanceInput" data-i18n="labelAttendance">Attendance Factor (%)</label>
-              <span id="attendanceValue">72%</span>
-            </div>
-            <input id="attendanceInput" type="range" min="20" max="100" step="2" value="72" />
-          </div>
+          <div id="contextError" class="alert-error" role="alert" hidden></div>
         </div>
 
-        <div class="btn-row">
-          <button type="button" id="recomputeBtn" class="btn btn-primary" data-i18n="btnRunOptimizer">
-            Recompute Smart Plan
-          </button>
-          <button type="button" id="verifyApiBtn" class="btn btn-secondary" data-i18n="btnSyncServer">
-            Verify via Serverless API
-          </button>
-          <span id="apiStatusMsg" class="muted-text" aria-live="polite"></span>
+        <div class="panel space-top">
+          <h3 id="decisionsHeading" data-i18n="decisionsTitle">
+            Context-Aware Optimization Decisions
+          </h3>
+          <div id="decisionsList" class="decision-grid"></div>
         </div>
-        <div id="contextError" class="alert-error" role="alert" hidden></div>
-      </section>
 
-      <section class="grid-2" aria-label="Live Energy Charts">
-        <article class="panel">
-          <h3 data-i18n="chartHourlyTitle">Hourly Load vs. Rooftop Solar Curve (kW)</h3>
-          <svg
-            id="hourlyChart"
-            class="chart-svg"
-            viewBox="0 0 640 240"
-            role="img"
-            aria-label="Hourly campus baseline demand, optimized demand, and rooftop solar curve"
-          ></svg>
-          <div class="chart-legend">
-            <span>--- Baseline kW</span>
-            <span>━ Optimized kW</span>
-            <span>■ Rooftop Solar kW</span>
-          </div>
-        </article>
-
-        <article class="panel">
-          <h3 data-i18n="chartBlockTitle">Block-Wise Baseline vs. Optimized Load (kW)</h3>
-          <svg
-            id="blockChart"
-            class="chart-svg"
-            viewBox="0 0 520 240"
-            role="img"
-            aria-label="Comparison of baseline and optimized kilowatts per campus block"
-          ></svg>
-          <div class="chart-legend">
-            <span>■ Baseline Load</span>
-            <span>■ Optimized Load</span>
-          </div>
-        </article>
-      </section>
-
-      <section class="panel" aria-labelledby="decisionsHeading">
-        <h3 id="decisionsHeading" data-i18n="decisionsTitle">Context-Aware Optimization Decisions</h3>
-        <div id="decisionsList" class="decision-grid"></div>
-      </section>
-
-      <section class="grid-2" aria-label="Fault Triage and Impact Calculator">
-        <article class="panel">
+        <div id="triageCard" class="panel space-top">
           <h3 data-i18n="triageTitle">Offline-First QR Room Fault &amp; Phantom-Load Triage</h3>
           <form id="ticketForm" novalidate>
             <div class="controls-row">
@@ -214,10 +326,45 @@
           <div id="ticketError" class="alert-error" role="alert" hidden></div>
           <div id="ticketFeedback" class="alert-success" aria-live="polite" hidden></div>
           <div id="ticketList" class="ticket-list"></div>
-        </article>
+        </div>
+      </section>
 
-        <article class="panel">
-          <h3 data-i18n="impactTitle">National &amp; Campus Impact Calculator</h3>
+      <section id="impact" class="section-block reveal" aria-label="Impact Dashboard and Charts">
+        <div class="grid-2">
+          <article class="panel">
+            <h3 data-i18n="chartHourlyTitle">Hourly Load vs. Rooftop Solar Curve (kW)</h3>
+            <svg
+              id="hourlyChart"
+              class="chart-svg"
+              viewBox="0 0 640 240"
+              role="img"
+              aria-label="Hourly campus baseline demand, optimized demand, and rooftop solar curve"
+            ></svg>
+            <div class="chart-legend">
+              <span>--- Baseline kW</span>
+              <span>━ Optimized kW</span>
+              <span>■ Rooftop Solar kW</span>
+            </div>
+          </article>
+
+          <article class="panel">
+            <h3 data-i18n="chartBlockTitle">Block-Wise Baseline vs. Optimized Load (kW)</h3>
+            <svg
+              id="blockChart"
+              class="chart-svg"
+              viewBox="0 0 520 240"
+              role="img"
+              aria-label="Comparison of baseline and optimized kilowatts per campus block"
+            ></svg>
+            <div class="chart-legend">
+              <span>■ Baseline Load</span>
+              <span>■ Optimized Load</span>
+            </div>
+          </article>
+        </div>
+
+        <article class="panel space-top">
+          <h3 data-i18n="impactTitle">Campus &amp; National Impact Calculator</h3>
           <div class="controls-row">
             <div class="field">
               <label for="impactClassrooms" data-i18n="labelClassrooms">Total Classrooms</label>
@@ -249,6 +396,14 @@
               <strong id="impactYearInr" class="kpi-value">₹0</strong>
             </div>
             <div class="kpi-card">
+              <span class="kpi-label" data-i18n="impactTimeSaved">Staff Time Saved / Mo</span>
+              <strong id="impactTimeHours" class="kpi-value">0 hrs</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label" data-i18n="impactPeople">Students &amp; Staff Reached</span>
+              <strong id="impactPeopleCount" class="kpi-value">0</strong>
+            </div>
+            <div class="kpi-card">
               <span class="kpi-label" data-i18n="impactCo2">Monthly CO₂ Avoided</span>
               <strong id="impactCo2Kg" class="kpi-value">0 kg</strong>
             </div>
@@ -259,11 +414,102 @@
           </div>
         </article>
       </section>
+
+      <section id="use-cases" class="section-block reveal" aria-labelledby="useCasesHeading">
+        <div class="section-head">
+          <h2 id="useCasesHeading" data-i18n="useCasesTitle">
+            Real-Life Campus Personas &amp; Use Cases
+          </h2>
+        </div>
+        <div class="grid-3">
+          <article class="panel">
+            <span class="pill">Facility Manager · Pune Campus</span>
+            <h3>Stops Afternoon Peak Surges</h3>
+            <p>
+              Shifts 17:00 CNC &amp; ML GPU runs into the 13:00 solar surplus window—saving
+              ₹400+/day per heavy lab with zero hardware installation.
+            </p>
+          </article>
+          <article class="panel">
+            <span class="pill">Lab Assistant · Marathi UI</span>
+            <h3>Receives Clear P1–P4 SLAs</h3>
+            <p>
+              Switches UI to मराठी, receives prioritized alerts (`15 mins` for electrical sparking
+              vs. `24 hrs` for routine AV) instead of buried WhatsApp texts.
+            </p>
+          </article>
+          <article class="panel">
+            <span class="pill">Student Eco-Club · Offline PWA</span>
+            <h3>Reports Basement Dead-Zone Faults</h3>
+            <p>
+              Scans room QR code in zero-network basement workshops; ticket queues offline and
+              syncs later to award verifiable Campus Green Credits.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section id="roadmap" class="section-block reveal" aria-labelledby="roadmapHeading">
+        <div class="section-head">
+          <h2 id="roadmapHeading" data-i18n="roadmapTitle">
+            Scalability, Business Model &amp; Roadmap
+          </h2>
+        </div>
+        <div class="grid-3">
+          <article class="panel">
+            <span class="step-badge">Phase 1 · Live Now</span>
+            <h3>Zero-Hardware Campus Twin</h3>
+            <p>
+              Static PWA + Netlify Serverless engine, EN/HI/MR UI, timetable consolidation, MSEDCL
+              ToD solar arbitrage, and offline QR fault triage.
+            </p>
+          </article>
+          <article class="panel">
+            <span class="step-badge">Phase 2 · Scale &amp; Model</span>
+            <h3>Freemium AICTE Campus SaaS</h3>
+            <p>
+              Free tier for rural/aided colleges; ₹4,999/month Pro tier for automated ERP timetable
+              sync, NAAC/AICTE green audit PDFs, and DISCOM bill OCR.
+            </p>
+          </article>
+          <article class="panel">
+            <span class="step-badge">Phase 3 · Hybrid IoT</span>
+            <h3>Optional Smart-Meter Bridge</h3>
+            <p>
+              Drop-in MQTT/JSON adapter for campuses that later add solar inverters or smart
+              breakers, upgrading estimates to live sub-meter telemetry.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section id="team" class="section-block reveal" aria-labelledby="teamHeading">
+        <div class="panel team-card">
+          <div>
+            <h2 id="teamHeading" data-i18n="teamTitle">Submission &amp; Creator</h2>
+            <p class="muted-text">
+              <strong>Sneha Kalyankar</strong> · Individual Submission for Hack2skill (H2S)
+              <em>Build Smarter Ecosystems</em> — Campus Vertical (PCET's NMIET, Pune).
+            </p>
+          </div>
+          <div class="btn-row">
+            <a
+              class="btn btn-secondary"
+              href="https://github.com/snehakalyankar26-del/campus-urja-os"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub Repository
+            </a>
+            <a class="btn btn-primary" href="#demo">Try Live Engine</a>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="footer">
       <p data-i18n="footerNote">
-        Built for Hack2skill Build Smarter Ecosystems · Campus Vertical · Zero Secrets · Static + Netlify Functions
+        CampusUrja OS · Hack2skill Build Smarter Ecosystems (Campus Vertical) · MIT License · Zero Secrets
       </p>
     </footer>
 

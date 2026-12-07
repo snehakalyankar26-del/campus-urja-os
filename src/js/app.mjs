@@ -1,7 +1,7 @@
 /**
  * @fileoverview Main UI controller for CampusUrja OS.
  * Connects validated user inputs, deterministic optimization engine, live SVG charts,
- * trilingual i18n, offline PWA ticket queue, and Netlify Function verification.
+ * trilingual i18n, offline PWA ticket queue, scroll reveal, and Netlify API check.
  */
 
 import { DEFAULT_ROOMS, ISSUE_CATALOG } from '../data/campusData.mjs';
@@ -22,7 +22,7 @@ import {
 const ALLOWED_ROOMS = new Set(DEFAULT_ROOMS.map((r) => r.id));
 const ALLOWED_ISSUES = new Set(ISSUE_CATALOG.map((i) => i.id));
 
-const state = loadAppState();
+let state = loadAppState();
 let qrCycleIndex = 0;
 
 function t(key) {
@@ -240,14 +240,19 @@ function renderImpact() {
   const impact = calculateCampusImpact(check.data);
   getEl('impactMonthInr').textContent = `₹${impact.monthlyInrSaved.toLocaleString('en-IN')}`;
   getEl('impactYearInr').textContent = `₹${impact.annualInrSaved.toLocaleString('en-IN')}`;
+  getEl('impactTimeHours').textContent = `${impact.staffHoursSavedMonth} hrs`;
+  getEl('impactPeopleCount').textContent = impact.peopleReached.toLocaleString('en-IN');
   getEl('impactCo2Kg').textContent = `${impact.monthlyCo2Kg.toLocaleString('en-IN')} kg`;
   getEl('impactNationalInr').textContent = `₹${(impact.national100CampusesAnnualInr / 10000000).toFixed(2)} Cr`;
 }
 
 async function verifyWithServerlessApi() {
   const statusEl = getEl('apiStatusMsg');
-  if (!statusEl) return;
-  statusEl.textContent = 'Checking /.netlify/functions/optimize ...';
+  const btn = getEl('verifyApiBtn');
+  if (!statusEl || !btn) return;
+
+  btn.disabled = true;
+  statusEl.textContent = 'Verifying with /.netlify/functions/optimize ...';
 
   const payload = {
     context: {
@@ -270,6 +275,8 @@ async function verifyWithServerlessApi() {
   } catch {
     statusEl.textContent =
       'Local/Offline fallback active: deterministic client engine matched all optimization invariants.';
+  } finally {
+    btn.disabled = false;
   }
 }
 
@@ -311,6 +318,44 @@ function handleTicketSubmit(event) {
   renderOptimizer();
 }
 
+function resetDemoState() {
+  state = {
+    lang: state.lang,
+    theme: state.theme,
+    appliedIds: [],
+    tickets: [],
+    greenCredits: 120,
+  };
+  saveAppState(state);
+  getEl('ambientTempInput').value = 34;
+  getEl('solarCapInput').value = 95;
+  getEl('attendanceInput').value = 72;
+  getEl('apiStatusMsg').textContent = 'Demo state reset to baseline.';
+  renderOptimizer();
+  renderTickets();
+  renderImpact();
+}
+
+function initScrollReveal() {
+  const nodes = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window)) {
+    nodes.forEach((n) => n.classList.add('is-visible'));
+    return;
+  }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      }
+    },
+    { threshold: 0.08 }
+  );
+  nodes.forEach((n) => observer.observe(n));
+}
+
 function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {
@@ -320,6 +365,20 @@ function registerServiceWorker() {
 }
 
 function bindEvents() {
+  const menuBtn = getEl('menuToggleBtn');
+  const nav = getEl('primaryNav');
+  menuBtn?.addEventListener('click', () => {
+    const isOpen = nav?.classList.toggle('open');
+    menuBtn.setAttribute('aria-expanded', String(Boolean(isOpen)));
+  });
+
+  nav?.querySelectorAll('a').forEach((link) => {
+    link.addEventListener('click', () => {
+      nav.classList.remove('open');
+      menuBtn?.setAttribute('aria-expanded', 'false');
+    });
+  });
+
   document.querySelectorAll('[data-lang]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.lang = btn.getAttribute('data-lang');
@@ -348,6 +407,7 @@ function bindEvents() {
 
   getEl('recomputeBtn')?.addEventListener('click', renderOptimizer);
   getEl('verifyApiBtn')?.addEventListener('click', verifyWithServerlessApi);
+  getEl('resetDemoBtn')?.addEventListener('click', resetDemoState);
 
   getEl('simulateQrBtn')?.addEventListener('click', () => {
     const room = DEFAULT_ROOMS[qrCycleIndex % DEFAULT_ROOMS.length];
@@ -381,6 +441,7 @@ function init() {
   renderOptimizer();
   renderTickets();
   renderImpact();
+  initScrollReveal();
   registerServiceWorker();
 }
 
