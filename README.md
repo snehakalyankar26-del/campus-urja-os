@@ -72,7 +72,7 @@ Open `http://localhost:3000` (or the printed local URL) in your browser.
 - **Limitations:** Because CampusUrja OS is intentionally zero-hardware, power readings are deterministic physics estimates derived from room equipment ratings and timetable occupancy rather than live sub-meter telemetry (though the modular `optimizeCampus` API can ingest real smart-meter JSON payloads in future phases).
 
 ## 11. Live Application Link
-- **Live URL:** `https://<your-custom-site>.netlify.app` *(Update after Netlify deployment)*
+- **Live URL:** https://campus-urja-os.netlify.app
 - **Participation Mode:** Individual submission (Hack2skill Build Smarter Ecosystems)
 
 ## 12. Verifiable Citations
