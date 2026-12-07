@@ -1,0 +1,22 @@
+{
+  "name": "campus-urja-os",
+  "version": "1.0.0",
+  "description": "Zero-hardware context-aware campus energy, lab consolidation, and offline-first maintenance triage platform for Indian colleges.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "dev": "npx --yes serve ."
+  },
+  "keywords": [
+    "smart-campus",
+    "india",
+    "energy-optimization",
+    "pwa",
+    "hack2skill",
+    "netlify"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

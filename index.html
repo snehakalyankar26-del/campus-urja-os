@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f766e" />
+    <meta
+      name="description"
+      content="CampusUrja OS — Zero-hardware context-aware campus energy optimization, lab consolidation, and offline-first fault triage."
+    />
+    <title>CampusUrja OS · Smart Campus Optimizer</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./src/assets/icon-192.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./src/css/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#mainContent">Skip to main content</a>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-wrap">
+          <h1 data-i18n="brandTitle">CampusUrja OS</h1>
+          <p data-i18n="brandSubtitle">Zero-Hardware Smart Campus Twin · India</p>
+        </div>
+
+        <div class="topbar-controls">
+          <span id="networkBadge" class="status-badge badge-online" aria-live="polite">
+            Online · Cloud Sync Ready
+          </span>
+
+          <div class="lang-group" role="group" aria-label="Language Selector">
+            <button type="button" class="lang-btn active" data-lang="en">EN</button>
+            <button type="button" class="lang-btn" data-lang="hi">हिन्दी</button>
+            <button type="button" class="lang-btn" data-lang="mr">मराठी</button>
+          </div>
+
+          <button
+            type="button"
+            id="themeToggleBtn"
+            class="btn btn-secondary"
+            aria-pressed="true"
+            data-i18n="themeToggle"
+          >
+            ☀ Light
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="mainContent" class="main-container">
+      <section class="hero-card" aria-labelledby="heroHeading">
+        <h2 id="heroHeading" data-i18n="heroTitle">
+          Eliminate Campus Phantom Loads Without Buying ₹20L IoT Hardware
+        </h2>
+        <p data-i18n="heroDesc">
+          Context-aware timetable consolidation, DISCOM Time-of-Day solar shifting, and
+          offline-first trilingual fault triage for Indian campuses.
+        </p>
+      </section>
+
+      <section class="kpi-grid" aria-label="Live Campus Metrics">
+        <article class="kpi-card">
+          <span class="kpi-label" data-i18n="kpiSavings">Projected Monthly Savings</span>
+          <strong id="kpiMonthlyInr" class="kpi-value">₹0</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label" data-i18n="kpiEnergyCut">Avoidable Load Flagged</span>
+          <strong id="kpiAvoidableKw" class="kpi-value">0 kW</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label" data-i18n="kpiSolarAlign">Solar-Aligned Heavy Load</span>
+          <strong id="kpiSolarPct" class="kpi-value">0%</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label" data-i18n="kpiGreenCredits">Campus Green Credits</span>
+          <strong id="kpiGreenCredits" class="kpi-value">120 pts</strong>
+        </article>
+      </section>
+
+      <section class="panel" aria-labelledby="contextHeading">
+        <h3 id="contextHeading" data-i18n="contextTitle">Live Campus Context Controls</h3>
+        <div class="controls-row">
+          <div class="field">
+            <div class="range-header">
+              <label for="ambientTempInput" data-i18n="labelAmbientTemp">Ambient Temp (°C)</label>
+              <span id="ambientTempValue">34°C</span>
+            </div>
+            <input id="ambientTempInput" type="range" min="16" max="46" value="34" />
+          </div>
+
+          <div class="field">
+            <div class="range-header">
+              <label for="solarCapInput" data-i18n="labelSolarCap">Rooftop Solar (kW)</label>
+              <span id="solarCapValue">95 kW</span>
+            </div>
+            <input id="solarCapInput" type="range" min="0" max="250" step="5" value="95" />
+          </div>
+
+          <div class="field">
+            <div class="range-header">
+              <label for="attendanceInput" data-i18n="labelAttendance">Attendance Factor (%)</label>
+              <span id="attendanceValue">72%</span>
+            </div>
+            <input id="attendanceInput" type="range" min="20" max="100" step="2" value="72" />
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" id="recomputeBtn" class="btn btn-primary" data-i18n="btnRunOptimizer">
+            Recompute Smart Plan
+          </button>
+          <button type="button" id="verifyApiBtn" class="btn btn-secondary" data-i18n="btnSyncServer">
+            Verify via Serverless API
+          </button>
+          <span id="apiStatusMsg" class="muted-text" aria-live="polite"></span>
+        </div>
+        <div id="contextError" class="alert-error" role="alert" hidden></div>
+      </section>
+
+      <section class="grid-2" aria-label="Live Energy Charts">
+        <article class="panel">
+          <h3 data-i18n="chartHourlyTitle">Hourly Load vs. Rooftop Solar Curve (kW)</h3>
+          <svg
+            id="hourlyChart"
+            class="chart-svg"
+            viewBox="0 0 640 240"
+            role="img"
+            aria-label="Hourly campus baseline demand, optimized demand, and rooftop solar curve"
+          ></svg>
+          <div class="chart-legend">
+            <span>--- Baseline kW</span>
+            <span>━ Optimized kW</span>
+            <span>■ Rooftop Solar kW</span>
+          </div>
+        </article>
+
+        <article class="panel">
+          <h3 data-i18n="chartBlockTitle">Block-Wise Baseline vs. Optimized Load (kW)</h3>
+          <svg
+            id="blockChart"
+            class="chart-svg"
+            viewBox="0 0 520 240"
+            role="img"
+            aria-label="Comparison of baseline and optimized kilowatts per campus block"
+          ></svg>
+          <div class="chart-legend">
+            <span>■ Baseline Load</span>
+            <span>■ Optimized Load</span>
+          </div>
+        </article>
+      </section>
+
+      <section class="panel" aria-labelledby="decisionsHeading">
+        <h3 id="decisionsHeading" data-i18n="decisionsTitle">Context-Aware Optimization Decisions</h3>
+        <div id="decisionsList" class="decision-grid"></div>
+      </section>
+
+      <section class="grid-2" aria-label="Fault Triage and Impact Calculator">
+        <article class="panel">
+          <h3 data-i18n="triageTitle">Offline-First QR Room Fault &amp; Phantom-Load Triage</h3>
+          <form id="ticketForm" novalidate>
+            <div class="controls-row">
+              <div class="field">
+                <label for="roomSelect" data-i18n="labelRoomSelect">Room / Lab (QR Code)</label>
+                <select id="roomSelect" required></select>
+              </div>
+              <div class="field">
+                <label for="issueSelect" data-i18n="labelIssueType">Issue Category</label>
+                <select id="issueSelect" required></select>
+              </div>
+              <div class="field">
+                <label for="severitySelect" data-i18n="labelSeverity">Observed Severity</label>
+                <select id="severitySelect" required>
+                  <option value="low" data-i18n="sevLow">Low</option>
+                  <option value="medium" selected data-i18n="sevMedium">Medium</option>
+                  <option value="high" data-i18n="sevHigh">High</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="reporterInput" data-i18n="labelReporter">Campus ID / Role</label>
+                <input
+                  id="reporterInput"
+                  type="text"
+                  value="NMIET-TE-CS-042"
+                  maxlength="40"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="notesInput" data-i18n="labelNotes">Short Observation</label>
+              <textarea
+                id="notesInput"
+                rows="2"
+                maxlength="220"
+                placeholder="e.g., 2 split ACs running in empty lab after 1 PM"
+              ></textarea>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" id="simulateQrBtn" class="btn btn-secondary" data-i18n="btnSimulateQr">
+                Simulate QR Scan
+              </button>
+              <button type="submit" class="btn btn-primary" data-i18n="btnSubmitTicket">
+                Log &amp; Route Ticket
+              </button>
+              <button type="button" id="syncQueueBtn" class="btn btn-secondary">
+                Sync Offline Queue (0)
+              </button>
+            </div>
+          </form>
+
+          <div id="ticketError" class="alert-error" role="alert" hidden></div>
+          <div id="ticketFeedback" class="alert-success" aria-live="polite" hidden></div>
+          <div id="ticketList" class="ticket-list"></div>
+        </article>
+
+        <article class="panel">
+          <h3 data-i18n="impactTitle">National &amp; Campus Impact Calculator</h3>
+          <div class="controls-row">
+            <div class="field">
+              <label for="impactClassrooms" data-i18n="labelClassrooms">Total Classrooms</label>
+              <input id="impactClassrooms" type="number" min="1" max="500" value="36" />
+            </div>
+            <div class="field">
+              <label for="impactLabs" data-i18n="labelLabs">Computer / Heavy Labs</label>
+              <input id="impactLabs" type="number" min="0" max="200" value="14" />
+            </div>
+            <div class="field">
+              <label for="impactTariff" data-i18n="labelTariff">DISCOM Tariff (₹/kWh)</label>
+              <input id="impactTariff" type="number" min="2" max="25" step="0.2" value="8.2" />
+            </div>
+            <div class="field">
+              <label for="impactDays" data-i18n="labelWorkingDays">Working Days / Month</label>
+              <input id="impactDays" type="number" min="1" max="31" value="24" />
+            </div>
+          </div>
+
+          <div id="impactError" class="alert-error" role="alert" hidden></div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label" data-i18n="impactMoneyMonth">Monthly Cost Saved</span>
+              <strong id="impactMonthInr" class="kpi-value">₹0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label" data-i18n="impactMoneyYear">Annual Savings</span>
+              <strong id="impactYearInr" class="kpi-value">₹0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label" data-i18n="impactCo2">Monthly CO₂ Avoided</span>
+              <strong id="impactCo2Kg" class="kpi-value">0 kg</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label" data-i18n="impactScale">100-Campus National Impact / Yr</span>
+              <strong id="impactNationalInr" class="kpi-value">₹0 Cr</strong>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p data-i18n="footerNote">
+        Built for Hack2skill Build Smarter Ecosystems · Campus Vertical · Zero Secrets · Static + Netlify Functions
+      </p>
+    </footer>
+
+    <script type="module" src="./src/js/app.mjs"></script>
+  </body>
+</html>
