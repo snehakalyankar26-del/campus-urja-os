@@ -1,6 +1,6 @@
 /**
- * @fileoverview Accessible, zero-dependency SVG chart renderers for CampusUrja OS.
- * Uses SVG DOM primitives (no inline CSS or third-party chart libraries).
+ * @fileoverview Accessible SVG chart renderers and paired HTML data tables for CampusUrja OS.
+ * Provides screen-reader accessible tabular equivalents alongside visual SVG charts.
  */
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -14,13 +14,38 @@ function createSvgEl(tag, attrs = {}) {
 }
 
 /**
- * Renders the Hourly Campus Demand vs. Optimized Load vs. Rooftop Solar curve.
- * @param {SVGElement} svg
- * @param {Array<{ hour: string, demandKw: number, optimizedKw: number, solarKw: number }>} series
+ * Populates an accessible HTML table body using safe DOM nodes.
+ * @param {HTMLTableSectionElement | null} tbody
+ * @param {Array<Array<string | number>>} rows
  */
-export function renderHourlyChart(svg, series) {
+function renderTableRows(tbody, rows) {
+  if (!tbody) return;
+  tbody.replaceChildren();
+  for (const row of rows) {
+    const tr = document.createElement('tr');
+    for (const cell of row) {
+      const td = document.createElement('td');
+      td.textContent = String(cell);
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+}
+
+function clearChartPrimitives(svg) {
+  svg.querySelectorAll('line, path, polyline, rect, text').forEach((node) => node.remove());
+}
+
+/**
+ * Renders the Hourly Campus Demand vs. Optimized Load vs. Rooftop Solar SVG curve
+ * and updates its paired accessible data table.
+ * @param {SVGElement | null} svg
+ * @param {Array<{ hour: string, demandKw: number, optimizedKw: number, solarKw: number }>} series
+ * @param {HTMLTableSectionElement | null} [tableBody]
+ */
+export function renderHourlyChart(svg, series, tableBody = null) {
   if (!svg || !Array.isArray(series) || series.length === 0) return;
-  svg.replaceChildren();
+  clearChartPrimitives(svg);
 
   const width = 640;
   const height = 240;
@@ -28,13 +53,9 @@ export function renderHourlyChart(svg, series) {
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
-  const maxVal = Math.max(
-    60,
-    ...series.flatMap((d) => [d.demandKw, d.optimizedKw, d.solarKw])
-  );
+  const maxVal = Math.max(60, ...series.flatMap((d) => [d.demandKw, d.optimizedKw, d.solarKw]));
   const yMax = Math.ceil(maxVal / 20) * 20;
 
-  // Horizontal grid lines + labels
   for (let i = 0; i <= 4; i += 1) {
     const val = Math.round((yMax / 4) * i);
     const y = pad.top + plotH - (plotH * i) / 4;
@@ -64,7 +85,6 @@ export function renderHourlyChart(svg, series) {
     return [Number(x.toFixed(1)), Number(y.toFixed(1))];
   };
 
-  // Solar area fill
   const solarPts = series.map((d, i) => toPoint(i, d.solarKw));
   const areaPath = [
     `M ${pad.left} ${pad.top + plotH}`,
@@ -83,7 +103,6 @@ export function renderHourlyChart(svg, series) {
   buildLine('optimizedKw', 'chart-line-optimized');
   buildLine('solarKw', 'chart-line-solar');
 
-  // X-axis hour labels (every 2 hours for readability)
   series.forEach((d, i) => {
     if (i % 2 === 0 || i === series.length - 1) {
       const x = pad.left + i * xStep;
@@ -97,16 +116,22 @@ export function renderHourlyChart(svg, series) {
       svg.appendChild(label);
     }
   });
+
+  renderTableRows(
+    tableBody,
+    series.map((d) => [d.hour, `${d.demandKw} kW`, `${d.optimizedKw} kW`, `${d.solarKw} kW`])
+  );
 }
 
 /**
- * Renders the Block-Wise Baseline vs. Optimized Load horizontal/vertical bar chart.
- * @param {SVGElement} svg
+ * Renders the Block-Wise Baseline vs. Optimized Load bar chart and updates its data table.
+ * @param {SVGElement | null} svg
  * @param {Array<{ block: string, baselineKw: number, optimizedKw: number }>} blocks
+ * @param {HTMLTableSectionElement | null} [tableBody]
  */
-export function renderBlockChart(svg, blocks) {
+export function renderBlockChart(svg, blocks, tableBody = null) {
   if (!svg || !Array.isArray(blocks) || blocks.length === 0) return;
-  svg.replaceChildren();
+  clearChartPrimitives(svg);
 
   const width = 520;
   const height = 240;
@@ -178,4 +203,14 @@ export function renderBlockChart(svg, blocks) {
     text.textContent = b.block.split(' ')[0];
     svg.appendChild(text);
   });
+
+  renderTableRows(
+    tableBody,
+    blocks.map((b) => [
+      b.block,
+      `${b.baselineKw} kW`,
+      `${b.optimizedKw} kW`,
+      `${Number((b.baselineKw - b.optimizedKw).toFixed(2))} kW`,
+    ])
+  );
 }

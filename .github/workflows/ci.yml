@@ -1,0 +1,50 @@
+name: CI Quality, Security & Lighthouse Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Verify Prettier formatting
+        run: npm run format:check
+
+      - name: Security dependency audit
+        run: npm run audit:sec
+
+      - name: Run unit & coverage tests (>=85% line coverage)
+        run: npm test
+
+      - name: Build production dist/
+        run: npm run build
+
+      - name: Install Chromium for Playwright E2E
+        run: npx playwright-core install chromium
+
+      - name: Run E2E & axe-core WCAG 2.2 AA audit
+        run: npm run test:e2e
+
+      - name: Run Lighthouse CI on built dist/
+        uses: treosh/lighthouse-ci-action@v12
+        with:
+          staticDistDir: ./dist
+          budgetPath: ./lighthouserc.json

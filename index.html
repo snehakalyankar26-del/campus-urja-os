@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
@@ -9,12 +9,6 @@
       content="CampusUrja OS — Zero-hardware Smart Campus twin for Indian colleges. Room consolidation, DISCOM ToD solar shifting, and offline-first trilingual fault triage."
     />
     <title>CampusUrja OS · Zero-Hardware Smart Campus Twin</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap"
-    />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./src/assets/icon-192.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./src/css/styles.css" />
@@ -62,9 +56,15 @@
           </span>
 
           <div class="lang-group" role="group" aria-label="Language Selector">
-            <button type="button" class="lang-btn active" data-lang="en">EN</button>
-            <button type="button" class="lang-btn" data-lang="hi">हिन्दी</button>
-            <button type="button" class="lang-btn" data-lang="mr">मराठी</button>
+            <button type="button" class="lang-btn active" data-lang="en" aria-pressed="true">
+              EN
+            </button>
+            <button type="button" class="lang-btn" data-lang="hi" aria-pressed="false">
+              हिन्दी
+            </button>
+            <button type="button" class="lang-btn" data-lang="mr" aria-pressed="false">
+              मराठी
+            </button>
           </div>
 
           <button
@@ -136,7 +136,14 @@
               Indian educational buildings can cut electricity use by 20–30% through operational
               scheduling and eliminating empty-room HVAC/standby PC loads.
             </p>
-            <span class="source-tag">Source: Bureau of Energy Efficiency (BEE), Govt. of India</span>
+            <a
+              class="source-link"
+              href="https://beeindia.gov.in"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Source: BEE India (2023) ↗
+            </a>
           </article>
           <article class="panel stat-card">
             <span class="stat-num">₹15–50L</span>
@@ -145,7 +152,14 @@
               Retrofitting 50+ classrooms and engineering labs with smart sub-meters and controllers
               exceeds annual maintenance budgets for most Tier-2/3 colleges.
             </p>
-            <span class="source-tag">Target: AICTE Clean &amp; Smart Campus Mandate</span>
+            <a
+              class="source-link"
+              href="https://www.aicte-india.org/initiatives/clean-smart-campus-award"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Source: AICTE Clean &amp; Smart Campus (2019) ↗
+            </a>
           </article>
           <article class="panel stat-card">
             <span class="stat-num">0.716 kg</span>
@@ -154,7 +168,14 @@
               Every unnecessary kilowatt-hour drawn during evening peak ToD tariffs (₹10.80/kWh)
               inflates both college fees and national carbon footprint.
             </p>
-            <span class="source-tag">Source: Central Electricity Authority (CEA India)</span>
+            <a
+              class="source-link"
+              href="https://cea.nic.in/cdm-co2-baseline-database/?lang=en"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Source: CEA CO₂ Database v19.0 (2023) ↗
+            </a>
           </article>
         </div>
       </section>
@@ -190,7 +211,9 @@
               />
             </svg>
             <h3>Consolidate &amp; Shift</h3>
-            <p>Merges half-empty labs safely (≤90% cap, wheelchair-safe) &amp; shifts loads to solar.</p>
+            <p>
+              Merges half-empty labs safely (≤90% cap, wheelchair-safe) &amp; shifts loads to solar.
+            </p>
           </article>
           <article class="panel step-card">
             <span class="step-badge">03</span>
@@ -206,10 +229,7 @@
           <article class="panel step-card">
             <span class="step-badge">04</span>
             <svg class="step-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M3 17h4v4H3v-4Zm7-6h4v10h-4V11Zm7-6h4v16h-4V5Z"
-              />
+              <path fill="currentColor" d="M3 17h4v4H3v-4Zm7-6h4v10h-4V11Zm7-6h4v16h-4V5Z" />
             </svg>
             <h3>Track ₹ &amp; CO₂</h3>
             <p>Live charts and AICTE-ready impact reports verify monthly savings immediately.</p>
@@ -220,6 +240,24 @@
       <section id="demo" class="section-block reveal" aria-labelledby="contextHeading">
         <div class="panel">
           <h2 id="contextHeading" data-i18n="contextTitle">Live Campus Context Controls</h2>
+
+          <div class="demo-banner">
+            <div>
+              <strong>30-Second Judge Before / After Demo:</strong>
+              <span id="beforeAfterStatus" class="muted-text" aria-live="polite">
+                Before CampusUrja: ₹0 saved
+              </span>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="demoBeforeBtn" class="btn btn-secondary">
+                Before CampusUrja
+              </button>
+              <button type="button" id="demoAfterBtn" class="btn btn-accent">
+                After CampusUrja (Apply All)
+              </button>
+            </div>
+          </div>
+
           <div class="controls-row">
             <div class="field">
               <div class="range-header">
@@ -239,7 +277,9 @@
 
             <div class="field">
               <div class="range-header">
-                <label for="attendanceInput" data-i18n="labelAttendance">Attendance Factor (%)</label>
+                <label for="attendanceInput" data-i18n="labelAttendance"
+                  >Attendance Factor (%)</label
+                >
                 <span id="attendanceValue">72%</span>
               </div>
               <input id="attendanceInput" type="range" min="20" max="100" step="2" value="72" />
@@ -247,13 +287,28 @@
           </div>
 
           <div class="btn-row">
-            <button type="button" id="recomputeBtn" class="btn btn-primary" data-i18n="btnRunOptimizer">
+            <button
+              type="button"
+              id="recomputeBtn"
+              class="btn btn-primary"
+              data-i18n="btnRunOptimizer"
+            >
               Recompute Smart Plan
             </button>
-            <button type="button" id="verifyApiBtn" class="btn btn-secondary" data-i18n="btnSyncServer">
+            <button
+              type="button"
+              id="verifyApiBtn"
+              class="btn btn-secondary"
+              data-i18n="btnSyncServer"
+            >
               Verify via Serverless API
             </button>
-            <button type="button" id="resetDemoBtn" class="btn btn-secondary" data-i18n="btnResetDemo">
+            <button
+              type="button"
+              id="resetDemoBtn"
+              class="btn btn-secondary"
+              data-i18n="btnResetDemo"
+            >
               Reset Demo State
             </button>
             <span id="apiStatusMsg" class="muted-text" aria-live="polite"></span>
@@ -311,7 +366,12 @@
             </div>
 
             <div class="btn-row">
-              <button type="button" id="simulateQrBtn" class="btn btn-secondary" data-i18n="btnSimulateQr">
+              <button
+                type="button"
+                id="simulateQrBtn"
+                class="btn btn-secondary"
+                data-i18n="btnSimulateQr"
+              >
                 Simulate QR Scan
               </button>
               <button type="submit" class="btn btn-primary" data-i18n="btnSubmitTicket">
@@ -332,34 +392,88 @@
       <section id="impact" class="section-block reveal" aria-label="Impact Dashboard and Charts">
         <div class="grid-2">
           <article class="panel">
-            <h3 data-i18n="chartHourlyTitle">Hourly Load vs. Rooftop Solar Curve (kW)</h3>
+            <h2 data-i18n="chartHourlyTitle">Hourly Load vs. Rooftop Solar Curve (kW)</h2>
             <svg
               id="hourlyChart"
               class="chart-svg"
               viewBox="0 0 640 240"
               role="img"
-              aria-label="Hourly campus baseline demand, optimized demand, and rooftop solar curve"
-            ></svg>
+              aria-label="Hourly Campus Load vs Rooftop Solar Chart"
+              aria-labelledby="hourlyChartTitle"
+              aria-describedby="hourlyChartDesc"
+            >
+              <title id="hourlyChartTitle">Hourly Campus Load vs Rooftop Solar Chart</title>
+              <desc id="hourlyChartDesc">
+                Compares baseline demand, optimized demand, and rooftop solar output from 08:00 to
+                19:00 IST. Exact values are available in the data table below.
+              </desc>
+            </svg>
             <div class="chart-legend">
               <span>--- Baseline kW</span>
               <span>━ Optimized kW</span>
               <span>■ Rooftop Solar kW</span>
             </div>
+            <details class="chart-table-wrap">
+              <summary>View Hourly Load Data Table</summary>
+              <div class="table-scroll">
+                <table class="data-table">
+                  <caption>
+                    Hourly Campus Demand, Optimized Load, and Solar Output
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Hour</th>
+                      <th scope="col">Baseline</th>
+                      <th scope="col">Optimized</th>
+                      <th scope="col">Solar</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hourlyTableBody"></tbody>
+                </table>
+              </div>
+            </details>
           </article>
 
           <article class="panel">
-            <h3 data-i18n="chartBlockTitle">Block-Wise Baseline vs. Optimized Load (kW)</h3>
+            <h2 data-i18n="chartBlockTitle">Block-Wise Baseline vs. Optimized Load (kW)</h2>
             <svg
               id="blockChart"
               class="chart-svg"
               viewBox="0 0 520 240"
               role="img"
-              aria-label="Comparison of baseline and optimized kilowatts per campus block"
-            ></svg>
+              aria-label="Block-Wise Load Comparison Chart"
+              aria-labelledby="blockChartTitle"
+              aria-describedby="blockChartDesc"
+            >
+              <title id="blockChartTitle">Block-Wise Load Comparison Chart</title>
+              <desc id="blockChartDesc">
+                Compares baseline and optimized kilowatts across CS &amp; IT, ECE, Mechanical, and
+                Library blocks. Exact figures are available in the table below.
+              </desc>
+            </svg>
             <div class="chart-legend">
               <span>■ Baseline Load</span>
               <span>■ Optimized Load</span>
             </div>
+            <details class="chart-table-wrap">
+              <summary>View Block-Wise Load Data Table</summary>
+              <div class="table-scroll">
+                <table class="data-table">
+                  <caption>
+                    Block-Wise Baseline vs. Optimized Campus Load
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Block</th>
+                      <th scope="col">Baseline</th>
+                      <th scope="col">Optimized</th>
+                      <th scope="col">Saved</th>
+                    </tr>
+                  </thead>
+                  <tbody id="blockTableBody"></tbody>
+                </table>
+              </div>
+            </details>
           </article>
         </div>
 
@@ -412,6 +526,19 @@
               <strong id="impactNationalInr" class="kpi-value">₹0 Cr</strong>
             </div>
           </div>
+
+          <div class="formula-box">
+            <strong
+              >Worked Example (36 Classrooms, 14 Labs, 95 kW Solar, ₹8.2/kWh, 24 Days):</strong
+            >
+            <code
+              >Daily kWh Saved = (36 × 2.1) + (14 × 9.4) + (min(95 × 1.4, 14 × 12) × 0.35) = 75.6 +
+              131.6 + 46.55 = 253.75 kWh/day</code
+            >
+            · <code>Monthly = 253.75 × 24 = 6,090 kWh</code> ·
+            <code>Savings = 6,090 × ₹8.2 = ₹49,938/mo (₹5,99,256/yr)</code> ·
+            <code>CO₂ = 6,090 × 0.716 = 4,360 kg/mo</code>
+          </div>
         </article>
       </section>
 
@@ -442,8 +569,8 @@
             <span class="pill">Student Eco-Club · Offline PWA</span>
             <h3>Reports Basement Dead-Zone Faults</h3>
             <p>
-              Scans room QR code in zero-network basement workshops; ticket queues offline and
-              syncs later to award verifiable Campus Green Credits.
+              Scans room QR code in zero-network basement workshops; ticket queues offline and syncs
+              later to award verifiable Campus Green Credits.
             </p>
           </article>
         </div>
@@ -457,19 +584,19 @@
         </div>
         <div class="grid-3">
           <article class="panel">
-            <span class="step-badge">Phase 1 · Live Now</span>
+            <span class="step-badge">Phase 1 · 4-Week Campus Pilot</span>
             <h3>Zero-Hardware Campus Twin</h3>
             <p>
-              Static PWA + Netlify Serverless engine, EN/HI/MR UI, timetable consolidation, MSEDCL
-              ToD solar arbitrage, and offline QR fault triage.
+              Deploy across 1 engineering campus (NMIET Pune), print 50 room QR stickers, and
+              measure kWh delta against previous month's MSEDCL bill (target: ≥18% cut).
             </p>
           </article>
           <article class="panel">
             <span class="step-badge">Phase 2 · Scale &amp; Model</span>
             <h3>Freemium AICTE Campus SaaS</h3>
             <p>
-              Free tier for rural/aided colleges; ₹4,999/month Pro tier for automated ERP timetable
-              sync, NAAC/AICTE green audit PDFs, and DISCOM bill OCR.
+              Free core twin for rural/aided colleges; ₹4,999/month Pro tier for ERP timetable sync,
+              NAAC/AICTE green audit PDFs, and DISCOM bill OCR.
             </p>
           </article>
           <article class="panel">
@@ -509,7 +636,8 @@
 
     <footer class="footer">
       <p data-i18n="footerNote">
-        CampusUrja OS · Hack2skill Build Smarter Ecosystems (Campus Vertical) · MIT License · Zero Secrets
+        CampusUrja OS · Hack2skill Build Smarter Ecosystems (Campus Vertical) · MIT License · Zero
+        Secrets
       </p>
     </footer>
 

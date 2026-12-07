@@ -1,9 +1,78 @@
 /**
  * @fileoverview Baseline campus dataset, Indian DISCOM Time-of-Day tariff slabs,
- * rooftop solar curve, and fault catalog for CampusUrja OS.
+ * physical constants with units & cited sources, and fault catalog for CampusUrja OS.
  */
 
-export const GRID_CO2_KG_PER_KWH = 0.716; // CEA India CO2 Baseline Emission Factor
+/** @type {number} CEA India CO2 Baseline Database v19.0 (FY 2022-23), unit: kg CO2 / kWh */
+export const GRID_CO2_KG_PER_KWH = 0.716;
+
+/** @type {number} Default MSEDCL-modeled commercial/institutional tariff, unit: INR / kWh */
+export const DEFAULT_TARIFF_INR_PER_KWH = 8.2;
+
+/** @type {number} Standard practical/lecture timetable slot duration, unit: hours */
+export const SLOT_DURATION_HOURS = 2;
+
+/** @type {number} Working instructional days per academic month, unit: days */
+export const WORKING_DAYS_PER_MONTH = 24;
+
+/** @type {number} Maximum safe room occupancy after merging batches, unit: ratio (0-1) */
+export const MERGE_CAPACITY_CEILING_RATIO = 0.9;
+
+/** @type {number} Minimum rooftop solar capacity needed for peak shifting, unit: kW */
+export const MIN_SOLAR_SHIFT_THRESHOLD_KW = 15;
+
+/** @type {Object} BEE & institutional energy model constants with units and sources */
+export const ENERGY_MODEL_CONSTANTS = {
+  phantomBaseLoadRatio: 0.75, // unitless ratio of base lighting/fans left on when empty
+  phantomAcLoadRatio: 0.85, // unitless ratio of HVAC draw left running in empty room
+  minActiveEquipRatio: 0.45, // unitless standby + idle lab equipment floor
+  variableEquipRatio: 0.55, // unitless occupancy-scaled equipment draw
+  donorEquipCarryoverRatio: 0.25, // unitless host equipment draw increase after merge
+  minMergeSavingsKw: 1.5, // kW minimum meaningful consolidation saving
+  solarChillerReductionRatio: 0.12, // unitless peak chiller/grid loss savings
+  beeAmbientThresholdC: 32, // deg C threshold for 25 C BEE AC setpoint advisory
+  beeSetpointBaseSavingsKw: 8.4, // kW base savings across AC wings at 32 C
+  beeSetpointSlopeKwPerC: 0.65, // kW per deg C above 32 C
+  beeSetpointHoursPerDay: 4, // hours/day peak afternoon HVAC advisory window
+  classroomDailySavedKwh: 2.1, // kWh/day phantom cut per classroom (BEE 20-30% baseline)
+  labDailySavedKwh: 9.4, // kWh/day consolidation + standby PC cut per lab
+  solarShiftCaptureRatio: 0.35, // unitless capture of solar-aligned heavy load
+  solarMaxMultiplier: 1.4, // kWh/kW midday solar factor
+  labPeakLoadPerLabKw: 12, // kW nominal peak load per engineering lab
+  staffHoursPerUnitMonth: 0.85, // hours/month saved per classroom or weighted lab
+  labMaintenanceWeight: 1.5, // unitless maintenance effort multiplier for labs
+  studentsPerClassroom: 52, // students reached per classroom across daily batches
+  studentsPerLab: 35, // students/staff reached per specialized lab
+  nationalScaleCampusCount: 100, // target campuses for national projection
+};
+
+/** @type {Array<{ id: string, title: string, stat: string, year: number, source: string, url: string }>} */
+export const VERIFIED_CITATIONS = [
+  {
+    id: 'bee-savings',
+    title: 'Institutional Building Energy Efficiency Potential',
+    stat: '20–30% electricity reduction potential',
+    year: 2023,
+    source: 'Bureau of Energy Efficiency (BEE), Ministry of Power, Govt. of India',
+    url: 'https://beeindia.gov.in',
+  },
+  {
+    id: 'cea-co2',
+    title: 'CO2 Baseline Database for the Indian Power Sector (Version 19.0)',
+    stat: '0.716 kg CO2/kWh weighted average emission factor',
+    year: 2023,
+    source: 'Central Electricity Authority (CEA), Ministry of Power, Govt. of India',
+    url: 'https://cea.nic.in/cdm-co2-baseline-database/?lang=en',
+  },
+  {
+    id: 'aicte-campus',
+    title: 'AICTE Clean & Smart Campus Initiative',
+    stat: 'Per-capita energy, water & digital sustainability framework',
+    year: 2019,
+    source: 'All India Council for Technical Education (AICTE)',
+    url: 'https://www.aicte-india.org/initiatives/clean-smart-campus-award',
+  },
+];
 
 export const TOD_SLABS = {
   solar_surplus: {

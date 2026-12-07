@@ -155,8 +155,7 @@ export const TRANSLATIONS = {
     emptyDecisions: 'सभी कैंपस कमरे वर्तमान में सर्वोत्तम दक्षता पर चल रहे हैं।',
     ticketCreatedPrefix: 'टिकट राउट किया गया:',
     validationErrorPrefix: 'इनपुट त्रुटि:',
-    footerNote:
-      'CampusUrja OS · Hack2skill Build Smarter Ecosystems · MIT लाइसेंस · बिना API कीज़',
+    footerNote: 'CampusUrja OS · Hack2skill Build Smarter Ecosystems · MIT लाइसेंस · बिना API कीज़',
   },
   mr: {
     brandTitle: 'कॅम्पसऊर्जा OS',
@@ -232,7 +231,6 @@ export const TRANSLATIONS = {
     emptyDecisions: 'सध्या सर्व कॅम्पस खोल्या उत्तम कार्यक्षमतेने सुरू आहेत.',
     ticketCreatedPrefix: 'तक्रार पाठवली:',
     validationErrorPrefix: 'चुकीची माहिती:',
-    footerNote:
-      'CampusUrja OS · Hack2skill Build Smarter Ecosystems · MIT परवाना · सुरक्षित',
+    footerNote: 'CampusUrja OS · Hack2skill Build Smarter Ecosystems · MIT परवाना · सुरक्षित',
   },
 };

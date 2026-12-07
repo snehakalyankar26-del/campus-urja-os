@@ -5,6 +5,7 @@
 
 const SAFE_ROOM_ID_RE = /^[A-Z0-9-]{3,24}$/;
 const SAFE_REPORTER_RE = /^[a-zA-Z0-9._\-\s@/]{2,40}$/;
+const SAFE_DECISION_ID_RE = /^(PHANTOM|MERGE|SOLAR|HVAC)-[A-Z0-9-]{3,40}$/;
 
 /**
  * Escapes HTML special characters to prevent XSS if rendered inside markup.
@@ -34,6 +35,23 @@ export function clampNumber(raw, min, max, fallback) {
     return fallback;
   }
   return Math.min(max, Math.max(min, num));
+}
+
+/**
+ * Filters and validates applied optimization decision IDs against whitelist pattern.
+ * @param {unknown} ids
+ * @returns {string[]}
+ */
+export function sanitizeDecisionIds(ids) {
+  if (!Array.isArray(ids)) return [];
+  const cleaned = [];
+  for (const item of ids) {
+    if (typeof item === 'string' && SAFE_DECISION_ID_RE.test(item)) {
+      cleaned.push(item);
+      if (cleaned.length >= 50) break;
+    }
+  }
+  return cleaned;
 }
 
 /**
@@ -89,11 +107,19 @@ export function validateTicketInput(payload, allowedRoomIds, allowedIssueIds) {
     return { valid: false, errors: ['Invalid ticket payload.'], sanitized: null };
   }
 
-  const roomId = String(payload.roomId ?? '').trim().toUpperCase();
+  const roomId = String(payload.roomId ?? '')
+    .trim()
+    .toUpperCase();
   const issueId = String(payload.issueId ?? '').trim();
-  const severity = String(payload.severity ?? '').trim().toLowerCase();
+  const severity = String(payload.severity ?? '')
+    .trim()
+    .toLowerCase();
   const reporterId = String(payload.reporterId ?? '').trim();
-  const notes = String(payload.notes ?? '').trim().slice(0, 220);
+  const notes = escapeHtml(
+    String(payload.notes ?? '')
+      .trim()
+      .slice(0, 220)
+  );
 
   if (!SAFE_ROOM_ID_RE.test(roomId) || (allowedRoomIds.size > 0 && !allowedRoomIds.has(roomId))) {
     errors.push('Select a valid campus room code.');
@@ -131,12 +157,20 @@ export function validateTicketInput(payload, allowedRoomIds, allowedIssueIds) {
  * @returns {{ valid: boolean, data: { classrooms: number, labs: number, solarKw: number, tariffInr: number, workingDays: number }, errors: string[] }}
  */
 export function validateImpactInput(input) {
+  if (!input || typeof input !== 'object') {
+    return {
+      valid: false,
+      data: { classrooms: 36, labs: 14, solarKw: 95, tariffInr: 8.2, workingDays: 24 },
+      errors: ['Impact parameters must be an object.'],
+    };
+  }
+
   const errors = [];
-  const classrooms = Number(input?.classrooms);
-  const labs = Number(input?.labs);
-  const solarKw = Number(input?.solarKw);
-  const tariffInr = Number(input?.tariffInr);
-  const workingDays = Number(input?.workingDays);
+  const classrooms = Number(input.classrooms);
+  const labs = Number(input.labs);
+  const solarKw = Number(input.solarKw);
+  const tariffInr = Number(input.tariffInr);
+  const workingDays = Number(input.workingDays);
 
   if (!Number.isFinite(classrooms) || classrooms < 1 || classrooms > 500) {
     errors.push('Classrooms must be between 1 and 500.');
