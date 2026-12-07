@@ -45,7 +45,10 @@ writeFileSync(path.join(DIST, jsFile), jsCode);
 writeFileSync(path.join(DIST, cssFile), cssCode);
 
 const rawHtml = readFileSync(path.join(ROOT, 'index.html'), 'utf8')
-  .replace('./src/css/styles.css', `./${cssFile}`)
+  .replace(
+    './src/css/styles.css',
+    `./${cssFile}" />\n    <link rel="modulepreload" href="./${jsFile}`
+  )
   .replace('./src/js/app.mjs', `./${jsFile}`);
 writeFileSync(path.join(DIST, 'index.html'), rawHtml);
 
