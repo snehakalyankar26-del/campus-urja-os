@@ -9,6 +9,7 @@ import {
   saveAppState,
   syncQueuedTickets,
 } from '../src/js/storage.mjs';
+import { syncTicketWithApi, verifyOptimizationWithApi } from '../src/js/api.mjs';
 
 test('getDefaultAppState, saveAppState, and loadAppState persist safely in fallback memory', () => {
   const base = getDefaultAppState();
@@ -100,4 +101,40 @@ test('markTicketRetry and syncQueuedTickets handle retries, failures, and recove
   const retriedOnce = markTicketRetry({ token: 'CU-4', syncStatus: 'queued', retryCount: 0 });
   assert.equal(retriedOnce.retryCount, 1);
   assert.equal(retriedOnce.syncStatus, 'queued');
+});
+
+test('api client verifies optimization and handles HTTP errors cleanly', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ ok: true, engineVersion: 'v2.0-hardened', summary: { decisionCount: 6 } }),
+  });
+  const okRes = await verifyOptimizationWithApi(
+    { ambientTempC: 34, solarCapacityKw: 95, attendancePct: 72 },
+    []
+  );
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.data.summary.decisionCount, 6);
+
+  globalThis.fetch = async () => ({ ok: false, status: 503 });
+  const failRes = await verifyOptimizationWithApi(
+    { ambientTempC: 34, solarCapacityKw: 95, attendancePct: 72 },
+    []
+  );
+  assert.equal(failRes.ok, false);
+  assert.ok(failRes.errorMessage.includes('Local/Offline fallback active'));
+
+  const syncOk = await syncTicketWithApi({ token: 'CU-1' });
+  assert.equal(syncOk, false);
+
+  globalThis.fetch = async () => {
+    throw new Error('offline');
+  };
+  const syncThrow = await syncTicketWithApi({ token: 'CU-1' });
+  assert.equal(syncThrow, false);
 });

@@ -1,10 +1,11 @@
 /**
  * @fileoverview Main UI controller for CampusUrja OS.
  * Orchestrates validated inputs, optimization engine, lazy SVG charts,
- * 30-second Before/After demo mode, offline PWA ticket queue, and Netlify API checks.
+ * 30-second Before/After demo mode, and offline PWA ticket queue.
  */
 
-import { DEFAULT_ROOMS, ISSUE_CATALOG } from '../data/campusData.mjs';
+import { DEFAULT_ROOMS, DEFAULT_TARIFF_INR_PER_KWH, ISSUE_CATALOG } from '../data/campusData.mjs';
+import { syncTicketWithApi, verifyOptimizationWithApi } from './api.mjs';
 import { renderBlockChart, renderHourlyChart } from './charts.mjs';
 import { calculateCampusImpact, optimizeCampus, triageFaultTicket } from './engine.mjs';
 import {
@@ -16,45 +17,41 @@ import {
 } from './storage.mjs';
 import {
   applyLanguageToDom,
+  applyThemeToDom,
   debounce,
+  initViewportObservers,
   populateRoomsDropdown,
   renderDecisionsDom,
   renderTicketsDom,
   translate,
+  updateNetworkBadgeDom,
 } from './ui.mjs';
 import { validateContextInput, validateImpactInput, validateTicketInput } from './validators.mjs';
 
 const ALLOWED_ROOMS = new Set(DEFAULT_ROOMS.map((r) => r.id));
 const ALLOWED_ISSUES = new Set(ISSUE_CATALOG.map((i) => i.id));
+const DEFAULT_CONTEXT = { ambientTempC: 34, solarCapacityKw: 95, attendancePct: 72 };
+const GREEN_CREDIT_PER_ACTION = 15;
+const CRORE_DIVISOR = 10_000_000;
+const SLIDER_DEBOUNCE_MS = 45;
 
 let state = loadAppState();
 let qrCycleIndex = 0;
 let latestOptimization = null;
 let chartsVisible = false;
 
+/**
+ * Looks up a DOM element by its ID.
+ * @param {string} id - Element identifier.
+ * @returns {HTMLElement | null}
+ */
 function getEl(id) {
   return document.getElementById(id);
 }
 
-function applyTheme() {
-  document.documentElement.setAttribute('data-theme', state.theme);
-  const btn = getEl('themeToggleBtn');
-  if (!btn) return;
-  btn.setAttribute('aria-pressed', String(state.theme === 'dark'));
-  btn.textContent = state.theme === 'dark' ? '☀ Light' : '🌙 Dark';
-}
-
-function updateNetworkBadge() {
-  const badge = getEl('networkBadge');
-  if (!badge) return;
-  const online = typeof navigator === 'undefined' ? true : navigator.onLine;
-  badge.textContent = online
-    ? translate(state.lang, 'statusOnline')
-    : translate(state.lang, 'statusOffline');
-  badge.classList.toggle('badge-online', online);
-  badge.classList.toggle('badge-offline', !online);
-}
-
+/**
+ * Renders both SVG charts and data tables once the impact section is near viewport.
+ */
 function paintChartsIfReady() {
   if (!chartsVisible || !latestOptimization) return;
   requestAnimationFrame(() => {
@@ -71,17 +68,38 @@ function paintChartsIfReady() {
   });
 }
 
+/**
+ * Toggles an optimization recommendation and updates persisted Green Credits.
+ * @param {string} id - Decision identifier.
+ */
 function handleDecisionToggle(id) {
   if (state.appliedIds.includes(id)) {
     state.appliedIds = state.appliedIds.filter((item) => item !== id);
   } else {
     state.appliedIds = [...state.appliedIds, id];
-    state.greenCredits += 15;
+    state.greenCredits += GREEN_CREDIT_PER_ACTION;
   }
   saveAppState(state);
   renderOptimizer();
 }
 
+/**
+ * Updates the Before/After demo banner text with current locked savings.
+ * @param {Object} summary - Optimization summary KPIs.
+ */
+function updateBeforeAfterStatus(summary) {
+  const demoBadge = getEl('beforeAfterStatus');
+  if (!demoBadge) return;
+  const appliedInr = summary.appliedMonthlyInrSaved;
+  demoBadge.textContent =
+    appliedInr > 0
+      ? `After CampusUrja: ₹${appliedInr.toLocaleString('en-IN')}/mo locked (${state.appliedIds.length} actions active)`
+      : `Before CampusUrja: ₹0 saved — ${summary.decisionCount} unaddressed optimizations detected`;
+}
+
+/**
+ * Reads context sliders, validates bounds, runs optimizer, and updates KPIs/charts.
+ */
 function renderOptimizer() {
   const rawContext = {
     ambientTempC: getEl('ambientTempInput')?.value,
@@ -110,19 +128,14 @@ function renderOptimizer() {
   getEl('kpiSolarPct').textContent = `${result.summary.solarAlignedPct}%`;
   getEl('kpiGreenCredits').textContent = `${state.greenCredits} pts`;
 
-  const demoBadge = getEl('beforeAfterStatus');
-  if (demoBadge) {
-    const appliedInr = result.summary.appliedMonthlyInrSaved;
-    demoBadge.textContent =
-      appliedInr > 0
-        ? `After CampusUrja: ₹${appliedInr.toLocaleString('en-IN')}/mo locked (${state.appliedIds.length} actions active)`
-        : `Before CampusUrja: ₹0 saved — ${result.summary.decisionCount} unaddressed optimizations detected`;
-  }
-
+  updateBeforeAfterStatus(result.summary);
   paintChartsIfReady();
   renderDecisionsDom(getEl('decisionsList'), result.decisions, state.lang, handleDecisionToggle);
 }
 
+/**
+ * Validates Impact Calculator inputs and updates all 6 output metric cards.
+ */
 function renderImpact() {
   const raw = {
     classrooms: getEl('impactClassrooms')?.value,
@@ -147,10 +160,13 @@ function renderImpact() {
   getEl('impactPeopleCount').textContent = impact.peopleReached.toLocaleString('en-IN');
   getEl('impactCo2Kg').textContent = `${impact.monthlyCo2Kg.toLocaleString('en-IN')} kg`;
   getEl('impactNationalInr').textContent =
-    `₹${(impact.national100CampusesAnnualInr / 10000000).toFixed(2)} Cr`;
+    `₹${(impact.national100CampusesAnnualInr / CRORE_DIVISOR).toFixed(2)} Cr`;
 }
 
-async function verifyWithServerlessApi() {
+/**
+ * Cross-checks client optimization results against the Netlify serverless function.
+ */
+async function handleVerifyServerless() {
   const statusEl = getEl('apiStatusMsg');
   const btn = getEl('verifyApiBtn');
   if (!statusEl || !btn) return;
@@ -158,32 +174,22 @@ async function verifyWithServerlessApi() {
   btn.disabled = true;
   statusEl.textContent = 'Verifying with /.netlify/functions/optimize ...';
 
-  const payload = {
-    context: {
-      ambientTempC: Number(getEl('ambientTempInput').value),
-      solarCapacityKw: Number(getEl('solarCapInput').value),
-      attendancePct: Number(getEl('attendanceInput').value),
-    },
-    appliedIds: state.appliedIds,
+  const context = {
+    ambientTempC: Number(getEl('ambientTempInput').value),
+    solarCapacityKw: Number(getEl('solarCapInput').value),
+    attendancePct: Number(getEl('attendanceInput').value),
   };
-
-  try {
-    const res = await fetch('/.netlify/functions/optimize', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    statusEl.textContent = `Serverless verified (${data.engineVersion}): ₹${data.summary.projectedMonthlyInrSaved.toLocaleString('en-IN')}/mo across ${data.summary.decisionCount} decisions.`;
-  } catch {
-    statusEl.textContent =
-      'Local/Offline fallback active: deterministic client engine matched all optimization invariants.';
-  } finally {
-    btn.disabled = false;
-  }
+  const response = await verifyOptimizationWithApi(context, state.appliedIds);
+  statusEl.textContent = response.ok
+    ? `Serverless verified (${response.data.engineVersion}): ₹${response.data.summary.projectedMonthlyInrSaved.toLocaleString('en-IN')}/mo across ${response.data.summary.decisionCount} decisions.`
+    : response.errorMessage;
+  btn.disabled = false;
 }
 
+/**
+ * Validates and submits a QR fault report to the offline-first queue.
+ * @param {SubmitEvent} event - Form submission event.
+ */
 function handleTicketSubmit(event) {
   event.preventDefault();
   const payload = {
@@ -197,7 +203,6 @@ function handleTicketSubmit(event) {
   const check = validateTicketInput(payload, ALLOWED_ROOMS, ALLOWED_ISSUES);
   const errorEl = getEl('ticketError');
   const feedbackEl = getEl('ticketFeedback');
-
   if (!check.valid) {
     errorEl.textContent = `${translate(state.lang, 'validationErrorPrefix')} ${check.errors.join(' ')}`;
     errorEl.hidden = false;
@@ -206,7 +211,7 @@ function handleTicketSubmit(event) {
   }
 
   errorEl.hidden = true;
-  const tariff = Number(getEl('impactTariff')?.value || 8.2);
+  const tariff = Number(getEl('impactTariff')?.value || DEFAULT_TARIFF_INR_PER_KWH);
   const triaged = triageFaultTicket(check.sanitized, tariff);
   const online = typeof navigator === 'undefined' ? true : navigator.onLine;
   const { tickets, deduplicated } = enqueueTicket(state.tickets, triaged, online);
@@ -224,24 +229,20 @@ function handleTicketSubmit(event) {
   renderOptimizer();
 }
 
+/**
+ * Attempts to flush queued offline fault tickets to the serverless endpoint.
+ */
 async function handleSyncQueue() {
-  const result = await syncQueuedTickets(state.tickets, async (ticket) => {
-    try {
-      const res = await fetch('/.netlify/functions/optimize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'triage', ticket }),
-      });
-      return res.ok;
-    } catch {
-      return typeof navigator !== 'undefined' && navigator.onLine;
-    }
-  });
+  const result = await syncQueuedTickets(state.tickets, syncTicketWithApi);
   state.tickets = result.tickets;
   saveAppState(state);
   renderTicketsDom(getEl('ticketList'), getEl('syncQueueBtn'), state.tickets, state.lang);
 }
 
+/**
+ * Applies either unoptimized ('before') or full optimization ('after') demo preset.
+ * @param {'before' | 'after'} mode - Preset identifier.
+ */
 function applyPresetMode(mode) {
   if (mode === 'before') {
     state.appliedIds = [];
@@ -252,64 +253,32 @@ function applyPresetMode(mode) {
       attendancePct: Number(getEl('attendanceInput').value),
     });
     state.appliedIds = baseline.decisions.map((d) => d.id);
-    state.greenCredits = Math.max(state.greenCredits, 120 + state.appliedIds.length * 15);
+    const minCredits =
+      getDefaultAppState().greenCredits + state.appliedIds.length * GREEN_CREDIT_PER_ACTION;
+    state.greenCredits = Math.max(state.greenCredits, minCredits);
   }
   saveAppState(state);
   renderOptimizer();
 }
 
+/**
+ * Resets sliders, tickets, and applied decisions back to initial baseline values.
+ */
 function resetDemoState() {
   state = { ...getDefaultAppState(), lang: state.lang, theme: state.theme };
   saveAppState(state);
-  getEl('ambientTempInput').value = 34;
-  getEl('solarCapInput').value = 95;
-  getEl('attendanceInput').value = 72;
+  getEl('ambientTempInput').value = DEFAULT_CONTEXT.ambientTempC;
+  getEl('solarCapInput').value = DEFAULT_CONTEXT.solarCapacityKw;
+  getEl('attendanceInput').value = DEFAULT_CONTEXT.attendancePct;
   getEl('apiStatusMsg').textContent = 'Demo state reset to baseline.';
   renderOptimizer();
   renderTicketsDom(getEl('ticketList'), getEl('syncQueueBtn'), state.tickets, state.lang);
   renderImpact();
 }
 
-function initObservers() {
-  const revealNodes = document.querySelectorAll('.reveal');
-  const impactSection = getEl('impact');
-
-  if (!('IntersectionObserver' in window)) {
-    revealNodes.forEach((n) => n.classList.add('is-visible'));
-    chartsVisible = true;
-    paintChartsIfReady();
-    return;
-  }
-
-  const revealObserver = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add('is-visible');
-        revealObserver.unobserve(entry.target);
-      }
-    },
-    { threshold: 0.05 }
-  );
-  revealNodes.forEach((n) => revealObserver.observe(n));
-
-  if (!impactSection) {
-    chartsVisible = true;
-    return;
-  }
-
-  const chartObserver = new IntersectionObserver(
-    (entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      chartsVisible = true;
-      paintChartsIfReady();
-      chartObserver.disconnect();
-    },
-    { rootMargin: '200px 0px' }
-  );
-  chartObserver.observe(impactSection);
-}
-
+/**
+ * Binds mobile navigation drawer, language switcher, and theme toggle handlers.
+ */
 function bindNavAndPreferences() {
   const menuBtn = getEl('menuToggleBtn');
   const nav = getEl('primaryNav');
@@ -330,7 +299,7 @@ function bindNavAndPreferences() {
       state.lang = btn.getAttribute('data-lang');
       saveAppState(state);
       applyLanguageToDom(state.lang, ALLOWED_ISSUES);
-      updateNetworkBadge();
+      updateNetworkBadgeDom(state.lang);
       renderOptimizer();
       renderTicketsDom(getEl('ticketList'), getEl('syncQueueBtn'), state.tickets, state.lang);
     });
@@ -339,26 +308,29 @@ function bindNavAndPreferences() {
   getEl('themeToggleBtn')?.addEventListener('click', () => {
     state.theme = state.theme === 'dark' ? 'light' : 'dark';
     saveAppState(state);
-    applyTheme();
+    applyThemeToDom(state.theme);
   });
 }
 
+/**
+ * Binds context sliders, action buttons, QR triage form, and connectivity listeners.
+ */
 function bindControlsAndForms() {
   const debouncedOptimizerUpdate = debounce(() => {
     renderOptimizer();
     renderImpact();
-  }, 45);
+  }, SLIDER_DEBOUNCE_MS);
   ['ambientTempInput', 'solarCapInput', 'attendanceInput'].forEach((id) => {
     getEl(id)?.addEventListener('input', debouncedOptimizerUpdate);
   });
 
-  const debouncedImpact = debounce(renderImpact, 45);
+  const debouncedImpact = debounce(renderImpact, SLIDER_DEBOUNCE_MS);
   ['impactClassrooms', 'impactLabs', 'impactTariff', 'impactDays'].forEach((id) => {
     getEl(id)?.addEventListener('input', debouncedImpact);
   });
 
   getEl('recomputeBtn')?.addEventListener('click', renderOptimizer);
-  getEl('verifyApiBtn')?.addEventListener('click', verifyWithServerlessApi);
+  getEl('verifyApiBtn')?.addEventListener('click', handleVerifyServerless);
   getEl('resetDemoBtn')?.addEventListener('click', resetDemoState);
   getEl('demoBeforeBtn')?.addEventListener('click', () => applyPresetMode('before'));
   getEl('demoAfterBtn')?.addEventListener('click', () => applyPresetMode('after'));
@@ -377,23 +349,31 @@ function bindControlsAndForms() {
 
   getEl('ticketForm')?.addEventListener('submit', handleTicketSubmit);
   getEl('syncQueueBtn')?.addEventListener('click', handleSyncQueue);
-  window.addEventListener('online', updateNetworkBadge);
-  window.addEventListener('offline', updateNetworkBadge);
+  window.addEventListener('online', () => updateNetworkBadgeDom(state.lang));
+  window.addEventListener('offline', () => updateNetworkBadgeDom(state.lang));
 }
 
+/**
+ * Bootstraps the CampusUrja OS frontend application and registers the PWA worker.
+ */
 function init() {
   populateRoomsDropdown(getEl('roomSelect'));
-  applyTheme();
+  applyThemeToDom(state.theme);
   applyLanguageToDom(state.lang, ALLOWED_ISSUES);
-  updateNetworkBadge();
+  updateNetworkBadgeDom(state.lang);
   bindNavAndPreferences();
   bindControlsAndForms();
-  initObservers();
+  initViewportObservers(() => {
+    chartsVisible = true;
+    paintChartsIfReady();
+  });
   renderOptimizer();
   renderTicketsDom(getEl('ticketList'), getEl('syncQueueBtn'), state.tickets, state.lang);
   renderImpact();
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('Service worker registration skipped:', err);
+    });
   }
 }
 

@@ -1,15 +1,17 @@
 /**
- * @fileoverview Pure UI rendering helpers, debounce utility, and localization helpers
- * separated from app.mjs for maintainability and small single-purpose functions.
+ * @fileoverview Pure UI rendering helpers, theme/network indicators, observers,
+ * debounce utility, and localization helpers separated from app.mjs.
  */
 
 import { DEFAULT_ROOMS, ISSUE_CATALOG } from '../data/campusData.mjs';
 import { TRANSLATIONS } from '../data/i18n.mjs';
 
+const OBSERVER_ROOT_MARGIN = '200px 0px';
+
 /**
  * Returns a localized string for the given translation key.
- * @param {string} lang
- * @param {string} key
+ * @param {string} lang - Language code ('en', 'hi', 'mr').
+ * @param {string} key - Translation dictionary key.
  * @returns {string}
  */
 export function translate(lang, key) {
@@ -18,8 +20,8 @@ export function translate(lang, key) {
 
 /**
  * Debounces rapid slider/input events to avoid layout thrash.
- * @param {Function} fn
- * @param {number} [delayMs]
+ * @param {Function} fn - Callback to debounce.
+ * @param {number} [delayMs] - Delay window in milliseconds.
  * @returns {Function}
  */
 export function debounce(fn, delayMs = 60) {
@@ -34,9 +36,76 @@ export function debounce(fn, delayMs = 60) {
 }
 
 /**
+ * Applies the active theme attribute and updates the theme toggle button state.
+ * @param {'dark' | 'light'} theme - Active UI theme.
+ */
+export function applyThemeToDom(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const btn = document.getElementById('themeToggleBtn');
+  if (!btn) return;
+  btn.setAttribute('aria-pressed', String(theme === 'dark'));
+  btn.textContent = theme === 'dark' ? '☀ Light' : '🌙 Dark';
+}
+
+/**
+ * Updates the online/offline PWA badge based on navigator connectivity.
+ * @param {string} lang - Active UI language code.
+ */
+export function updateNetworkBadgeDom(lang) {
+  const badge = document.getElementById('networkBadge');
+  if (!badge) return;
+  const online = typeof navigator === 'undefined' ? true : navigator.onLine;
+  badge.textContent = online ? translate(lang, 'statusOnline') : translate(lang, 'statusOffline');
+  badge.classList.toggle('badge-online', online);
+  badge.classList.toggle('badge-offline', !online);
+}
+
+/**
+ * Configures IntersectionObservers for scroll reveal animations and lazy chart painting.
+ * @param {() => void} onChartsReady - Callback triggered when #impact enters or nears viewport.
+ */
+export function initViewportObservers(onChartsReady) {
+  const revealNodes = document.querySelectorAll('.reveal');
+  const impactSection = document.getElementById('impact');
+
+  if (!('IntersectionObserver' in window)) {
+    revealNodes.forEach((n) => n.classList.add('is-visible'));
+    onChartsReady();
+    return;
+  }
+
+  const revealObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add('is-visible');
+        revealObserver.unobserve(entry.target);
+      }
+    },
+    { threshold: 0.05 }
+  );
+  revealNodes.forEach((n) => revealObserver.observe(n));
+
+  if (!impactSection) {
+    onChartsReady();
+    return;
+  }
+
+  const chartObserver = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      onChartsReady();
+      chartObserver.disconnect();
+    },
+    { rootMargin: OBSERVER_ROOT_MARGIN }
+  );
+  chartObserver.observe(impactSection);
+}
+
+/**
  * Applies language translations and dynamically updates <html lang> for screen readers.
- * @param {string} lang
- * @param {Set<string>} allowedIssues
+ * @param {string} lang - Active UI language code.
+ * @param {Set<string>} allowedIssues - Whitelisted fault issue identifiers.
  */
 export function applyLanguageToDom(lang, allowedIssues) {
   document.documentElement.setAttribute('lang', lang);
@@ -68,7 +137,7 @@ export function applyLanguageToDom(lang, allowedIssues) {
 
 /**
  * Populates room QR selector dropdown.
- * @param {HTMLSelectElement | null} select
+ * @param {HTMLSelectElement | null} select - Room dropdown element.
  */
 export function populateRoomsDropdown(select) {
   if (!select) return;
@@ -83,10 +152,10 @@ export function populateRoomsDropdown(select) {
 
 /**
  * Renders optimization decision cards with accessible buttons.
- * @param {HTMLElement | null} container
- * @param {Array<Object>} decisions
- * @param {string} lang
- * @param {(id: string) => void} onToggleDecision
+ * @param {HTMLElement | null} container - Decisions container element.
+ * @param {Array<Object>} decisions - Ranked optimization decisions.
+ * @param {string} lang - Active UI language code.
+ * @param {(id: string) => void} onToggleDecision - Toggle callback.
  */
 export function renderDecisionsDom(container, decisions, lang, onToggleDecision) {
   if (!container) return;
@@ -138,10 +207,10 @@ export function renderDecisionsDom(container, decisions, lang, onToggleDecision)
 
 /**
  * Renders triaged QR maintenance tickets safely via textContent.
- * @param {HTMLElement | null} list
- * @param {HTMLButtonElement | null} syncBtn
- * @param {Array<Object>} tickets
- * @param {string} lang
+ * @param {HTMLElement | null} list - Tickets list element.
+ * @param {HTMLButtonElement | null} syncBtn - Offline queue sync button.
+ * @param {Array<Object>} tickets - Triaged fault tickets.
+ * @param {string} lang - Active UI language code.
  */
 export function renderTicketsDom(list, syncBtn, tickets, lang) {
   if (!list) return;

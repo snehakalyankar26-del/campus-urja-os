@@ -3,7 +3,7 @@
  * Implements Stale-While-Revalidate for cached shell assets and offline fallback page.
  */
 
-const CACHE_NAME = 'campus-urja-shell-v3';
+const CACHE_NAME = 'campus-urja-shell-v4';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -11,8 +11,11 @@ const SHELL_ASSETS = [
   './manifest.webmanifest',
   './src/css/styles.css',
   './src/js/app.mjs',
+  './src/js/api.mjs',
   './src/js/ui.mjs',
   './src/js/engine.mjs',
+  './src/js/triage.mjs',
+  './src/js/impact.mjs',
   './src/js/charts.mjs',
   './src/js/storage.mjs',
   './src/js/validators.mjs',

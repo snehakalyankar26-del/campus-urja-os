@@ -4,30 +4,50 @@
  */
 
 const STORAGE_KEY = 'campus_urja_state_v2';
-const DEDUPE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+const DEDUPE_WINDOW_MS = 10 * 60 * 1000;
 const MAX_RETRY_ATTEMPTS = 3;
+const MAX_APPLIED_ITEMS = 50;
+const MAX_TICKETS = 40;
+const DEFAULT_GREEN_CREDITS = 120;
 
 const memoryFallback = new Map();
 
+/**
+ * Logs non-fatal storage access warnings when localStorage is blocked or full.
+ * @param {string} operation - Storage operation name.
+ * @param {unknown} error - Caught error object.
+ */
+function logStorageFallback(operation, error) {
+  console.warn(`Storage fallback used during ${operation}:`, error);
+}
+
+/**
+ * Reads serialized application state from localStorage or memory fallback.
+ * @returns {string | null}
+ */
 function readRaw() {
   try {
     if (typeof localStorage !== 'undefined') {
       return localStorage.getItem(STORAGE_KEY);
     }
-  } catch {
-    // Ignore storage quota/security errors and use fallback
+  } catch (err) {
+    logStorageFallback('read', err);
   }
   return memoryFallback.get(STORAGE_KEY) ?? null;
 }
 
+/**
+ * Persists serialized application state to localStorage or memory fallback.
+ * @param {string} serialized - JSON-encoded state string.
+ */
 function writeRaw(serialized) {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(STORAGE_KEY, serialized);
       return;
     }
-  } catch {
-    // Ignore storage quota/security errors and use fallback
+  } catch (err) {
+    logStorageFallback('write', err);
   }
   memoryFallback.set(STORAGE_KEY, serialized);
 }
@@ -42,7 +62,7 @@ export function getDefaultAppState() {
     theme: 'dark',
     appliedIds: [],
     tickets: [],
-    greenCredits: 120,
+    greenCredits: DEFAULT_GREEN_CREDITS,
   };
 }
 
@@ -60,20 +80,23 @@ export function loadAppState() {
     return {
       lang: ['en', 'hi', 'mr'].includes(parsed.lang) ? parsed.lang : 'en',
       theme: ['dark', 'light'].includes(parsed.theme) ? parsed.theme : 'dark',
-      appliedIds: Array.isArray(parsed.appliedIds) ? parsed.appliedIds.slice(0, 50) : [],
-      tickets: Array.isArray(parsed.tickets) ? parsed.tickets.slice(0, 40) : [],
+      appliedIds: Array.isArray(parsed.appliedIds)
+        ? parsed.appliedIds.slice(0, MAX_APPLIED_ITEMS)
+        : [],
+      tickets: Array.isArray(parsed.tickets) ? parsed.tickets.slice(0, MAX_TICKETS) : [],
       greenCredits: Number.isFinite(Number(parsed.greenCredits))
         ? Number(parsed.greenCredits)
-        : 120,
+        : DEFAULT_GREEN_CREDITS,
     };
-  } catch {
+  } catch (err) {
+    logStorageFallback('parse', err);
     return defaults;
   }
 }
 
 /**
  * Saves application state safely.
- * @param {Object} state
+ * @param {Object} state - Serializable application state.
  */
 export function saveAppState(state) {
   writeRaw(JSON.stringify(state));
@@ -82,10 +105,10 @@ export function saveAppState(state) {
 /**
  * Enqueues a triaged ticket into the list with time-window deduplication
  * (prevents duplicate submissions for the same room + issue within 10 minutes).
- * @param {Array<Object>} existingTickets
- * @param {Object} ticket
- * @param {boolean} isOnline
- * @param {number} [nowMs]
+ * @param {Array<Object>} existingTickets - Existing tickets list.
+ * @param {Object} ticket - Newly triaged ticket.
+ * @param {boolean} isOnline - Current network connectivity status.
+ * @param {number} [nowMs] - Timestamp in milliseconds for testing.
  * @returns {{ tickets: Array<Object>, deduplicated: boolean }}
  */
 export function enqueueTicket(existingTickets, ticket, isOnline, nowMs = Date.now()) {
@@ -113,15 +136,15 @@ export function enqueueTicket(existingTickets, ticket, isOnline, nowMs = Date.no
     duplicateCount: 1,
   };
   return {
-    tickets: [record, ...list].slice(0, 40),
+    tickets: [record, ...list].slice(0, MAX_TICKETS),
     deduplicated: false,
   };
 }
 
 /**
  * Increments retry count for a failed sync item and flags max-retry items as failed.
- * @param {Object} ticket
- * @returns {Object}
+ * @param {Object} ticket - Queued fault ticket.
+ * @returns {Object} Updated ticket with incremented retry count.
  */
 export function markTicketRetry(ticket) {
   const nextRetry = (ticket.retryCount || 0) + 1;
@@ -135,8 +158,8 @@ export function markTicketRetry(ticket) {
 /**
  * Synchronizes queued offline tickets via an async transport callback.
  * Preserves failed items for retry up to MAX_RETRY_ATTEMPTS.
- * @param {Array<Object>} existingTickets
- * @param {(ticket: Object) => Promise<boolean>} transportFn
+ * @param {Array<Object>} existingTickets - Existing tickets list.
+ * @param {(ticket: Object) => Promise<boolean>} transportFn - Async sync callback.
  * @returns {Promise<{ tickets: Array<Object>, syncedCount: number, failedCount: number }>}
  */
 export async function syncQueuedTickets(existingTickets, transportFn) {
@@ -154,7 +177,8 @@ export async function syncQueuedTickets(existingTickets, transportFn) {
     let ok = false;
     try {
       ok = Boolean(await transportFn(item));
-    } catch {
+    } catch (err) {
+      logStorageFallback('sync', err);
       ok = false;
     }
 

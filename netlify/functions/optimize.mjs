@@ -4,7 +4,11 @@
  * CORS origin lockdown, strict input validation, and safe error responses.
  */
 
-import { DEFAULT_ROOMS, ISSUE_CATALOG } from '../../src/data/campusData.mjs';
+import {
+  DEFAULT_ROOMS,
+  DEFAULT_TARIFF_INR_PER_KWH,
+  ISSUE_CATALOG,
+} from '../../src/data/campusData.mjs';
 import { optimizeCampus, triageFaultTicket } from '../../src/js/engine.mjs';
 import {
   sanitizeDecisionIds,
@@ -15,6 +19,7 @@ import {
 const ALLOWED_ROOMS = new Set(DEFAULT_ROOMS.map((r) => r.id));
 const ALLOWED_ISSUES = new Set(ISSUE_CATALOG.map((i) => i.id));
 const ENGINE_VERSION = 'v2.0-hardened';
+const MAX_TRACKED_IPS = 1000;
 
 export const MAX_BODY_BYTES = 16 * 1024;
 export const RATE_LIMIT_WINDOW_MS = 60 * 1000;
@@ -37,11 +42,39 @@ export function resetRateLimiter() {
   ipRequestLog.clear();
 }
 
+/**
+ * Checks whether the request Origin header is permitted.
+ * @param {string} origin - HTTP Origin header or empty string for same-origin calls.
+ * @returns {boolean}
+ */
 function isOriginAllowed(origin) {
   return !origin || ALLOWED_ORIGINS.has(origin);
 }
 
+/**
+ * Prunes expired IP rate-limit buckets to bound memory usage.
+ * @param {number} nowMs - Current epoch timestamp in milliseconds.
+ */
+function pruneStaleIpBuckets(nowMs) {
+  if (ipRequestLog.size < MAX_TRACKED_IPS) return;
+  for (const [ip, timestamps] of ipRequestLog.entries()) {
+    const active = timestamps.filter((ts) => nowMs - ts < RATE_LIMIT_WINDOW_MS);
+    if (active.length === 0) {
+      ipRequestLog.delete(ip);
+    } else {
+      ipRequestLog.set(ip, active);
+    }
+  }
+}
+
+/**
+ * Sliding-window per-IP rate limiter.
+ * @param {string} clientIp - Client IP address.
+ * @param {number} [nowMs] - Current epoch timestamp in milliseconds.
+ * @returns {boolean} True if request is within quota.
+ */
 function checkRateLimit(clientIp, nowMs = Date.now()) {
+  pruneStaleIpBuckets(nowMs);
   const history = ipRequestLog.get(clientIp) ?? [];
   const recent = history.filter((ts) => nowMs - ts < RATE_LIMIT_WINDOW_MS);
   if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
@@ -53,6 +86,14 @@ function checkRateLimit(clientIp, nowMs = Date.now()) {
   return true;
 }
 
+/**
+ * Constructs a standardized JSON HTTP response with security and CORS headers.
+ * @param {number} statusCode - HTTP status code.
+ * @param {Object} body - Serializable response payload.
+ * @param {string} [origin] - Validated request origin.
+ * @param {Record<string, string>} [extraHeaders] - Additional HTTP headers.
+ * @returns {{ statusCode: number, headers: Record<string, string>, body: string }}
+ */
 function buildResponse(statusCode, body, origin = '', extraHeaders = {}) {
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
@@ -69,6 +110,11 @@ function buildResponse(statusCode, body, origin = '', extraHeaders = {}) {
   return { statusCode, headers, body: JSON.stringify(body) };
 }
 
+/**
+ * Extracts normalized origin, client IP, and HTTP method from the Netlify event.
+ * @param {{ httpMethod?: string, headers?: Record<string, string> }} event
+ * @returns {{ origin: string, clientIp: string, method: string }}
+ */
 function extractRequestMeta(event) {
   const rawHeaders = event?.headers ?? {};
   const forwarded = rawHeaders['x-forwarded-for']?.split(',')[0]?.trim();
@@ -79,15 +125,28 @@ function extractRequestMeta(event) {
   };
 }
 
+/**
+ * Validates and scores a QR fault triage request.
+ * @param {Record<string, unknown>} parsed - Parsed JSON request body.
+ * @param {string} origin - Request origin.
+ * @returns {{ statusCode: number, headers: Record<string, string>, body: string }}
+ */
 function handleTriageRequest(parsed, origin) {
   const check = validateTicketInput(parsed.ticket, ALLOWED_ROOMS, ALLOWED_ISSUES);
   if (!check.valid) {
     return buildResponse(400, { error: 'Invalid ticket input.', details: check.errors }, origin);
   }
-  const triaged = triageFaultTicket(check.sanitized, Number(parsed.tariffInr) || 8.2);
+  const tariff = Number(parsed.tariffInr) || DEFAULT_TARIFF_INR_PER_KWH;
+  const triaged = triageFaultTicket(check.sanitized, tariff);
   return buildResponse(200, { ok: true, engineVersion: ENGINE_VERSION, ticket: triaged }, origin);
 }
 
+/**
+ * Validates and computes campus optimization results.
+ * @param {Record<string, unknown>} parsed - Parsed JSON request body.
+ * @param {string} origin - Request origin.
+ * @returns {{ statusCode: number, headers: Record<string, string>, body: string }}
+ */
 function handleOptimizeRequest(parsed, origin) {
   const ctxCheck = validateContextInput(parsed?.context ?? parsed);
   if (!ctxCheck.valid) {
@@ -102,6 +161,12 @@ function handleOptimizeRequest(parsed, origin) {
   return buildResponse(200, { ok: true, engineVersion: ENGINE_VERSION, ...result }, origin);
 }
 
+/**
+ * Enforces payload byte limits, parses JSON, and dispatches POST actions.
+ * @param {string} rawBody - Raw UTF-8 request body string.
+ * @param {string} origin - Request origin.
+ * @returns {{ statusCode: number, headers: Record<string, string>, body: string }}
+ */
 function handlePostBody(rawBody, origin) {
   if (Buffer.byteLength(rawBody, 'utf8') > MAX_BODY_BYTES) {
     return buildResponse(413, { error: 'Payload exceeds 16 KB limit.' }, origin);

@@ -8,21 +8,21 @@ CampusUrja OS is an offline-first, zero-hardware decision-support application bu
 
 ```text
 +-------------------------------------------------------------------+
-| Presentation Layer (index.html, styles.css, app.mjs, charts.mjs)  |
-| - Trilingual UI (EN/HI/MR), WCAG AA Dark/Light, SVG Live Charts   |
+| Presentation Layer (index.html, styles.css, app.mjs, ui, charts)  |
+| - Trilingual UI (EN/HI/MR), WCAG AA Dark/Light, SVG + Data Tables |
 +---------------------------------+---------------------------------+
                                   | Validated State & Actions
 +---------------------------------v---------------------------------+
-| Domain & Validation Layer (engine.mjs, validators.mjs)            |
+| Domain & Validation Layer (engine, triage, impact, validators)    |
 | - Room Merge Bin-Packing | MSEDCL ToD Solar Shift | Fault Triage  |
 +---------------------------------+---------------------------------+
                                   |
         +-------------------------+-------------------------+
         |                                                   |
 +-------v-------------------------+   +---------------------v-------+
-| Offline PWA & Storage           |   | Serverless Verification       |
-| sw.js + storage.mjs             |   | netlify/functions/optimize  |
-| Local outbox queue + Shell Cache|   | Stateless JSON API          |
+| Offline PWA & Queue             |   | Serverless Verification       |
+| sw.js + storage.mjs + api.mjs   |   | netlify/functions/optimize  |
+| Dedupe + Retry Outbox Queue     |   | 16KB + RateLimit + CORS API |
 +---------------------------------+   +-----------------------------+
 ```
 

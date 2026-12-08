@@ -7,6 +7,33 @@ const SAFE_ROOM_ID_RE = /^[A-Z0-9-]{3,24}$/;
 const SAFE_REPORTER_RE = /^[a-zA-Z0-9._\-\s@/]{2,40}$/;
 const SAFE_DECISION_ID_RE = /^(PHANTOM|MERGE|SOLAR|HVAC)-[A-Z0-9-]{3,40}$/;
 
+const MAX_APPLIED_DECISIONS = 50;
+const MAX_NOTES_LENGTH = 220;
+
+const CONTEXT_FIELD_SPECS = [
+  {
+    key: 'ambientTempC',
+    min: 12,
+    max: 52,
+    fallback: 34,
+    msg: 'Ambient temperature must be between 12°C and 52°C.',
+  },
+  {
+    key: 'solarCapacityKw',
+    min: 0,
+    max: 1000,
+    fallback: 95,
+    msg: 'Solar capacity must be between 0 kW and 1000 kW.',
+  },
+  {
+    key: 'attendancePct',
+    min: 10,
+    max: 100,
+    fallback: 72,
+    msg: 'Attendance factor must be between 10% and 100%.',
+  },
+];
+
 const IMPACT_FIELD_SPECS = [
   {
     key: 'classrooms',
@@ -35,8 +62,8 @@ const IMPACT_FIELD_SPECS = [
 
 /**
  * Escapes HTML special characters to prevent XSS if rendered inside markup.
- * @param {unknown} value
- * @returns {string}
+ * @param {unknown} value - Untrusted input value.
+ * @returns {string} HTML-escaped string.
  */
 export function escapeHtml(value) {
   return String(value ?? '')
@@ -49,11 +76,11 @@ export function escapeHtml(value) {
 
 /**
  * Clamps a numeric input into [min, max], returning fallback if invalid.
- * @param {unknown} raw
- * @param {number} min
- * @param {number} max
- * @param {number} fallback
- * @returns {number}
+ * @param {unknown} raw - Raw user/API value.
+ * @param {number} min - Inclusive lower bound.
+ * @param {number} max - Inclusive upper bound.
+ * @param {number} fallback - Default value when input is non-finite.
+ * @returns {number} Clamped finite number.
  */
 export function clampNumber(raw, min, max, fallback) {
   const num = Number(raw);
@@ -63,8 +90,8 @@ export function clampNumber(raw, min, max, fallback) {
 
 /**
  * Filters and validates applied optimization decision IDs against whitelist pattern.
- * @param {unknown} ids
- * @returns {string[]}
+ * @param {unknown} ids - Candidate array of decision identifiers.
+ * @returns {string[]} Validated decision IDs capped at MAX_APPLIED_DECISIONS.
  */
 export function sanitizeDecisionIds(ids) {
   if (!Array.isArray(ids)) return [];
@@ -72,52 +99,55 @@ export function sanitizeDecisionIds(ids) {
   for (const item of ids) {
     if (typeof item === 'string' && SAFE_DECISION_ID_RE.test(item)) {
       cleaned.push(item);
-      if (cleaned.length >= 50) break;
+      if (cleaned.length >= MAX_APPLIED_DECISIONS) break;
     }
   }
   return cleaned;
 }
 
 /**
+ * Shared declarative validator for bounded numeric objects.
+ * @param {unknown} input - Candidate object payload.
+ * @param {Array<{ key: string, min: number, max: number, fallback: number, msg: string }>} specs
+ * @param {string} objectErrorMsg - Error shown when input is not an object.
+ * @returns {{ valid: boolean, data: Record<string, number>, errors: string[] }}
+ */
+function validateBoundedObject(input, specs, objectErrorMsg) {
+  const defaults = Object.fromEntries(specs.map((spec) => [spec.key, spec.fallback]));
+  if (!input || typeof input !== 'object') {
+    return { valid: false, data: defaults, errors: [objectErrorMsg] };
+  }
+
+  const errors = [];
+  const data = {};
+  for (const spec of specs) {
+    const val = Number(input[spec.key]);
+    if (!Number.isFinite(val) || val < spec.min || val > spec.max) {
+      errors.push(spec.msg);
+    }
+    data[spec.key] = clampNumber(val, spec.min, spec.max, spec.fallback);
+  }
+  return { valid: errors.length === 0, data, errors };
+}
+
+/**
  * Validates live campus context parameters.
- * @param {Record<string, unknown>} input
+ * @param {Record<string, unknown>} input - Ambient temperature, solar capacity, attendance.
  * @returns {{ valid: boolean, data: { ambientTempC: number, solarCapacityKw: number, attendancePct: number }, errors: string[] }}
  */
 export function validateContextInput(input) {
-  const errors = [];
-  if (!input || typeof input !== 'object') {
-    return {
-      valid: false,
-      data: { ambientTempC: 34, solarCapacityKw: 95, attendancePct: 72 },
-      errors: ['Context payload must be a JSON object.'],
-    };
-  }
-
-  const ambientTempC = Number(input.ambientTempC);
-  const solarCapacityKw = Number(input.solarCapacityKw);
-  const attendancePct = Number(input.attendancePct);
-
-  if (!Number.isFinite(ambientTempC) || ambientTempC < 12 || ambientTempC > 52) {
-    errors.push('Ambient temperature must be between 12°C and 52°C.');
-  }
-  if (!Number.isFinite(solarCapacityKw) || solarCapacityKw < 0 || solarCapacityKw > 1000) {
-    errors.push('Solar capacity must be between 0 kW and 1000 kW.');
-  }
-  if (!Number.isFinite(attendancePct) || attendancePct < 10 || attendancePct > 100) {
-    errors.push('Attendance factor must be between 10% and 100%.');
-  }
-
-  return {
-    valid: errors.length === 0,
-    data: {
-      ambientTempC: clampNumber(ambientTempC, 12, 52, 34),
-      solarCapacityKw: clampNumber(solarCapacityKw, 0, 1000, 95),
-      attendancePct: clampNumber(attendancePct, 10, 100, 72),
-    },
-    errors,
-  };
+  return validateBoundedObject(
+    input,
+    CONTEXT_FIELD_SPECS,
+    'Context payload must be a JSON object.'
+  );
 }
 
+/**
+ * Normalizes and sanitizes raw QR fault ticket input fields.
+ * @param {Record<string, unknown>} payload - Raw ticket fields.
+ * @returns {{ roomId: string, issueId: string, severity: string, reporterId: string, notes: string }}
+ */
 function normalizeTicketFields(payload) {
   return {
     roomId: String(payload.roomId ?? '')
@@ -131,16 +161,16 @@ function normalizeTicketFields(payload) {
     notes: escapeHtml(
       String(payload.notes ?? '')
         .trim()
-        .slice(0, 220)
+        .slice(0, MAX_NOTES_LENGTH)
     ),
   };
 }
 
 /**
  * Validates a QR maintenance / phantom-load report submission.
- * @param {Record<string, unknown>} payload
- * @param {Set<string>} allowedRoomIds
- * @param {Set<string>} allowedIssueIds
+ * @param {Record<string, unknown>} payload - Ticket fields from UI or API.
+ * @param {Set<string>} allowedRoomIds - Valid campus room IDs.
+ * @param {Set<string>} allowedIssueIds - Valid fault category IDs.
  * @returns {{ valid: boolean, errors: string[], sanitized: Object|null }}
  */
 export function validateTicketInput(payload, allowedRoomIds, allowedIssueIds) {
@@ -172,27 +202,9 @@ export function validateTicketInput(payload, allowedRoomIds, allowedIssueIds) {
 
 /**
  * Validates Impact Calculator inputs via a declarative bounds table.
- * @param {Record<string, unknown>} input
+ * @param {Record<string, unknown>} input - Classrooms, labs, solar kW, tariff, working days.
  * @returns {{ valid: boolean, data: { classrooms: number, labs: number, solarKw: number, tariffInr: number, workingDays: number }, errors: string[] }}
  */
 export function validateImpactInput(input) {
-  if (!input || typeof input !== 'object') {
-    return {
-      valid: false,
-      data: { classrooms: 36, labs: 14, solarKw: 95, tariffInr: 8.2, workingDays: 24 },
-      errors: ['Impact parameters must be an object.'],
-    };
-  }
-
-  const errors = [];
-  const data = {};
-  for (const spec of IMPACT_FIELD_SPECS) {
-    const val = Number(input[spec.key]);
-    if (!Number.isFinite(val) || val < spec.min || val > spec.max) {
-      errors.push(spec.msg);
-    }
-    data[spec.key] = clampNumber(val, spec.min, spec.max, spec.fallback);
-  }
-
-  return { valid: errors.length === 0, data, errors };
+  return validateBoundedObject(input, IMPACT_FIELD_SPECS, 'Impact parameters must be an object.');
 }

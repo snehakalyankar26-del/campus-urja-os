@@ -1,29 +1,25 @@
 /**
- * @fileoverview Context-aware deterministic decision engine for CampusUrja OS.
- * Performs room/lab consolidation, MSEDCL ToD solar load shifting, phantom-load
- * detection, fault triage scoring, and campus/national impact forecasting.
+ * @fileoverview Context-aware deterministic optimization engine for CampusUrja OS.
+ * Performs room/lab consolidation, MSEDCL ToD solar load shifting, and phantom-load detection,
+ * and re-exports triage and impact modules for unified domain access.
  */
 
 import {
   DEFAULT_ROOMS,
-  DEFAULT_TARIFF_INR_PER_KWH,
   ENERGY_MODEL_CONSTANTS,
-  GRID_CO2_KG_PER_KWH,
   HOURLY_PROFILE_TEMPLATE,
-  ISSUE_CATALOG,
   MERGE_CAPACITY_CEILING_RATIO,
   MIN_SOLAR_SHIFT_THRESHOLD_KW,
+  PRIORITY_SCORES,
   SLOT_DURATION_HOURS,
   TIME_SLOTS,
   TOD_SLABS,
   WORKING_DAYS_PER_MONTH,
 } from '../data/campusData.mjs';
-import {
-  clampNumber,
-  sanitizeDecisionIds,
-  validateContextInput,
-  validateImpactInput,
-} from './validators.mjs';
+import { sanitizeDecisionIds, validateContextInput } from './validators.mjs';
+
+export { calculateCampusImpact } from './impact.mjs';
+export { triageFaultTicket } from './triage.mjs';
 
 const THERMAL_COOL_THRESHOLD_C = 24;
 const THERMAL_MODERATE_THRESHOLD_C = 30;
@@ -70,11 +66,23 @@ export function computeRoomDemandKw(room, thermalFactor, effectivePresent) {
   return Number((room.baseLoadKw + acActive + equipmentActive).toFixed(2));
 }
 
+/**
+ * Resolves the Time-of-Day tariff slab for a given timetable slot ID.
+ * @param {string} slotId - Slot identifier (e.g. '09-11').
+ * @returns {Object} Tariff slab metadata.
+ */
 function getSlotSlab(slotId) {
   const slot = TIME_SLOTS.find((s) => s.id === slotId);
   return TOD_SLABS[slot?.slabId ?? 'normal'];
 }
 
+/**
+ * Builds an idle-room phantom-load shutdown recommendation.
+ * @param {Object} room - Scaled room object with zero attendees.
+ * @param {number} thermalFactor - Dimensionless HVAC multiplier.
+ * @param {Set<string>} appliedIds - Currently applied decision IDs.
+ * @returns {Object} Phantom shutdown decision object.
+ */
 function createPhantomDecision(room, thermalFactor, appliedIds) {
   const wasteKw = computeRoomDemandKw(room, thermalFactor, 0);
   const slab = getSlotSlab(room.slotId);
@@ -82,7 +90,7 @@ function createPhantomDecision(room, thermalFactor, appliedIds) {
   return {
     id,
     type: 'phantom_shutdown',
-    priorityScore: 94,
+    priorityScore: PRIORITY_SCORES.phantomShutdown,
     roomId: room.id,
     targetRoomId: null,
     block: room.block,
@@ -94,6 +102,14 @@ function createPhantomDecision(room, thermalFactor, appliedIds) {
   };
 }
 
+/**
+ * Evaluates whether donor room can safely merge into host room.
+ * @param {Object} donor - Smaller-attendance room to power down.
+ * @param {Object} host - Destination room absorbing donor batch.
+ * @param {number} thermalFactor - Dimensionless HVAC multiplier.
+ * @param {Set<string>} appliedIds - Currently applied decision IDs.
+ * @returns {Object | null} Merge decision or null if capacity/accessibility fails.
+ */
 function buildMergeDecision(donor, host, thermalFactor, appliedIds) {
   const combined = donor.effectivePresent + host.effectivePresent;
   const maxAllowed = Math.floor(host.capacity * MERGE_CAPACITY_CEILING_RATIO);
@@ -111,7 +127,7 @@ function buildMergeDecision(donor, host, thermalFactor, appliedIds) {
   return {
     id,
     type: 'room_merge',
-    priorityScore: 86,
+    priorityScore: PRIORITY_SCORES.roomMerge,
     roomId: donor.id,
     targetRoomId: host.id,
     block: donor.block,
@@ -123,6 +139,14 @@ function buildMergeDecision(donor, host, thermalFactor, appliedIds) {
   };
 }
 
+/**
+ * Greedily pairs smallest and largest compatible rooms in a slot bucket.
+ * @param {Array<Object>} group - Compatible rooms sharing slotId and roomType.
+ * @param {Set<string>} consumedIds - Rooms already merged in this cycle.
+ * @param {number} thermalFactor - Dimensionless HVAC multiplier.
+ * @param {Set<string>} appliedIds - Currently applied decision IDs.
+ * @returns {Array<Object>} Generated merge decisions.
+ */
 function pairSlotGroup(group, consumedIds, thermalFactor, appliedIds) {
   const decisions = [];
   group.sort((a, b) => a.effectivePresent - b.effectivePresent);
@@ -147,6 +171,13 @@ function pairSlotGroup(group, consumedIds, thermalFactor, appliedIds) {
   return decisions;
 }
 
+/**
+ * Finds phantom shutdowns and safe, accessibility-preserving room/lab merges.
+ * @param {Array<Object>} scaledRooms - Rooms with effectivePresent and currentKw.
+ * @param {number} thermalFactor - Dimensionless HVAC multiplier.
+ * @param {Set<string>} appliedIds - Applied decision IDs.
+ * @returns {Array<Object>}
+ */
 function findConsolidationDecisions(scaledRooms, thermalFactor, appliedIds) {
   const decisions = [];
   const consumedIds = new Set();
@@ -173,6 +204,14 @@ function findConsolidationDecisions(scaledRooms, thermalFactor, appliedIds) {
   return decisions;
 }
 
+/**
+ * Recommends shifting evening peak heavy batches into midday rooftop solar hours.
+ * @param {Array<Object>} scaledRooms - Rooms with effectivePresent and currentKw.
+ * @param {number} thermalFactor - Dimensionless HVAC multiplier.
+ * @param {number} solarCapacityKw - Campus rooftop solar capacity in kW.
+ * @param {Set<string>} appliedIds - Applied decision IDs.
+ * @returns {Array<Object>}
+ */
 function findSolarShiftDecisions(scaledRooms, thermalFactor, solarCapacityKw, appliedIds) {
   if (solarCapacityKw < MIN_SOLAR_SHIFT_THRESHOLD_KW) return [];
 
@@ -191,7 +230,7 @@ function findSolarShiftDecisions(scaledRooms, thermalFactor, solarCapacityKw, ap
     decisions.push({
       id,
       type: 'solar_shift',
-      priorityScore: 90,
+      priorityScore: PRIORITY_SCORES.solarShift,
       roomId: room.id,
       targetRoomId: '13-15',
       block: room.block,
@@ -207,6 +246,12 @@ function findSolarShiftDecisions(scaledRooms, thermalFactor, solarCapacityKw, ap
   return decisions;
 }
 
+/**
+ * Generates adaptive BEE 25°C HVAC setpoint advisory during hot ambient conditions.
+ * @param {number} ambientTempC - Ambient temperature in Celsius.
+ * @param {Set<string>} appliedIds - Applied decision IDs.
+ * @returns {Array<Object>}
+ */
 function buildThermalAdvisory(ambientTempC, appliedIds) {
   if (ambientTempC < ENERGY_MODEL_CONSTANTS.beeAmbientThresholdC) return [];
   const id = 'HVAC-SETPOINT-25C';
@@ -229,7 +274,7 @@ function buildThermalAdvisory(ambientTempC, appliedIds) {
     {
       id,
       type: 'hvac_setpoint',
-      priorityScore: 76,
+      priorityScore: PRIORITY_SCORES.hvacSetpoint,
       roomId: 'ALL-AC-WINGS',
       targetRoomId: null,
       block: 'CS & IT Wing',
@@ -242,6 +287,12 @@ function buildThermalAdvisory(ambientTempC, appliedIds) {
   ];
 }
 
+/**
+ * Aggregates baseline vs. optimized kW across each campus academic block.
+ * @param {Array<Object>} scaledRooms - Rooms with currentKw.
+ * @param {Array<Object>} decisions - Active optimization decisions.
+ * @returns {Array<{ block: string, baselineKw: number, optimizedKw: number }>}
+ */
 function buildBlockBreakdown(scaledRooms, decisions) {
   const blockMap = new Map();
   for (const room of scaledRooms) {
@@ -262,18 +313,49 @@ function buildBlockBreakdown(scaledRooms, decisions) {
   }));
 }
 
+/**
+ * Generates the 12-hour demand, optimized load, and solar generation series.
+ * @param {{ solarCapacityKw: number }} ctx - Validated campus context.
+ * @param {number} thermalFactor - Dimensionless HVAC multiplier.
+ * @param {Array<Object>} decisions - Active optimization decisions.
+ * @returns {Array<{ hour: string, demandKw: number, optimizedKw: number, solarKw: number }>}
+ */
 function buildHourlySeries(ctx, thermalFactor, decisions) {
   const savingsShare = decisions.reduce((sum, d) => sum + d.kwSaved, 0);
+  const {
+    hourlyBaseDemandWeight,
+    hourlyThermalDemandWeight,
+    hourlyActiveStartHour,
+    hourlyActiveEndHour,
+    hourlyActiveSavingsShare,
+    hourlyIdleSavingsShare,
+    minBaseCampusLoadKw,
+  } = ENERGY_MODEL_CONSTANTS;
+
   return HOURLY_PROFILE_TEMPLATE.map((pt) => {
-    const demandKw = Number((pt.baselineKw * (0.75 + 0.25 * thermalFactor)).toFixed(1));
+    const demandKw = Number(
+      (
+        pt.baselineKw *
+        (hourlyBaseDemandWeight + hourlyThermalDemandWeight * thermalFactor)
+      ).toFixed(1)
+    );
     const solarKw = Number((ctx.solarCapacityKw * pt.solarPeakShare).toFixed(1));
     const hourNum = Number(pt.hour.slice(0, 2));
-    const activeSavings = hourNum >= 9 && hourNum <= 18 ? savingsShare * 0.72 : savingsShare * 0.15;
-    const optimizedKw = Number(Math.max(12, demandKw - activeSavings).toFixed(1));
+    const isCampusActive = hourNum >= hourlyActiveStartHour && hourNum <= hourlyActiveEndHour;
+    const activeSavings = isCampusActive
+      ? savingsShare * hourlyActiveSavingsShare
+      : savingsShare * hourlyIdleSavingsShare;
+    const optimizedKw = Number(Math.max(minBaseCampusLoadKw, demandKw - activeSavings).toFixed(1));
     return { hour: pt.hour, demandKw, optimizedKw, solarKw };
   });
 }
 
+/**
+ * Calculates percentage of heavy lab kW aligned with solar surplus hours.
+ * @param {Array<Object>} scaledRooms - Rooms with heavyBatchLoad metadata.
+ * @param {Set<string>} appliedSet - Applied decision IDs.
+ * @returns {number} Alignment percentage (0-100).
+ */
 function computeSolarAlignmentPct(scaledRooms, appliedSet) {
   let heavyTotalKw = 0;
   let heavyAlignedKw = 0;
@@ -337,99 +419,5 @@ export function optimizeCampus(rawContext, appliedDecisionIds = [], rooms = DEFA
     },
     blockBreakdown: buildBlockBreakdown(scaledRooms, decisions),
     hourlySeries: buildHourlySeries(ctx, thermalFactor, decisions),
-  };
-}
-
-function mapUrgencyToSla(urgencyScore) {
-  if (urgencyScore >= 78) return { priority: 'P1-CRITICAL', slaLabel: '15 mins' };
-  if (urgencyScore >= 55) return { priority: 'P2-HIGH', slaLabel: '1 hr' };
-  if (urgencyScore >= 35) return { priority: 'P3-MEDIUM', slaLabel: '4 hrs' };
-  return { priority: 'P4-ROUTINE', slaLabel: '24 hrs' };
-}
-
-/**
- * Rule-based intelligent fault triage engine for QR reports.
- * @param {{ roomId: string, issueId: string, severity: string, reporterId: string, notes?: string }} ticket
- * @param {number} [tariffInr] - Electricity tariff in INR/kWh.
- * @returns {Object} Prioritized ticket with SLA, team assignment, and Green Credits.
- */
-export function triageFaultTicket(ticket, tariffInr = DEFAULT_TARIFF_INR_PER_KWH) {
-  const issue = ISSUE_CATALOG.find((item) => item.id === ticket.issueId) ?? ISSUE_CATALOG[0];
-  const severityMultiplier = { low: 0.75, medium: 1.0, high: 1.35 }[ticket.severity] ?? 1.0;
-
-  const boundedTariff = clampNumber(tariffInr, 2, 25, DEFAULT_TARIFF_INR_PER_KWH);
-  const wasteInrPerHour = Number((issue.wasteKw * boundedTariff).toFixed(1));
-  const energyImpactScore = Math.min(35, issue.wasteKw * 4.5 + (issue.waterLph > 0 ? 18 : 0));
-  const urgencyScore = Math.min(
-    100,
-    Math.round(issue.safetyWeight * 0.72 * severityMultiplier + energyImpactScore)
-  );
-  const { priority, slaLabel } = mapUrgencyToSla(urgencyScore);
-
-  const tokenSuffix = Math.floor(1000 + Math.random() * 9000);
-  const creditsEarned = Math.round(issue.baseCredits * severityMultiplier);
-
-  return {
-    token: `CU-2026-${tokenSuffix}`,
-    roomId: ticket.roomId,
-    issueId: issue.id,
-    severity: ticket.severity,
-    reporterId: ticket.reporterId,
-    notes: ticket.notes || '',
-    urgencyScore,
-    priority,
-    slaLabel,
-    assignedTeam: issue.team,
-    wasteKw: issue.wasteKw,
-    waterLph: issue.waterLph,
-    wasteInrPerHour,
-    creditsEarned,
-    createdAt: new Date().toISOString(),
-  };
-}
-
-/**
- * Calculates Campus & National Scale Impact metrics using BEE & CEA benchmarks.
- * @param {Object} rawInput - Classrooms, labs, solar kW, tariff INR/kWh, working days.
- * @returns {Object} Monthly/annual savings, CO2 avoided, staff hours, and people reached.
- */
-export function calculateCampusImpact(rawInput) {
-  const { data } = validateImpactInput(rawInput);
-
-  const classroomKwhSavedDay = data.classrooms * ENERGY_MODEL_CONSTANTS.classroomDailySavedKwh;
-  const labKwhSavedDay = data.labs * ENERGY_MODEL_CONSTANTS.labDailySavedKwh;
-  const solarShiftBase = Math.min(
-    data.solarKw * ENERGY_MODEL_CONSTANTS.solarMaxMultiplier,
-    data.labs * ENERGY_MODEL_CONSTANTS.labPeakLoadPerLabKw
-  );
-  const solarPeakShiftValueDay = solarShiftBase * ENERGY_MODEL_CONSTANTS.solarShiftCaptureRatio;
-
-  const dailyKwhSaved = Number(
-    (classroomKwhSavedDay + labKwhSavedDay + solarPeakShiftValueDay).toFixed(2)
-  );
-  const monthlyKwhSaved = Math.round(dailyKwhSaved * data.workingDays);
-  const monthlyInrSaved = Math.round(monthlyKwhSaved * data.tariffInr);
-  const annualInrSaved = monthlyInrSaved * 12;
-  const monthlyCo2Kg = Math.round(monthlyKwhSaved * GRID_CO2_KG_PER_KWH);
-  const staffHoursSavedMonth = Math.round(
-    (data.classrooms + data.labs * ENERGY_MODEL_CONSTANTS.labMaintenanceWeight) *
-      ENERGY_MODEL_CONSTANTS.staffHoursPerUnitMonth
-  );
-  const peopleReached =
-    data.classrooms * ENERGY_MODEL_CONSTANTS.studentsPerClassroom +
-    data.labs * ENERGY_MODEL_CONSTANTS.studentsPerLab;
-  const national100CampusesAnnualInr =
-    annualInrSaved * ENERGY_MODEL_CONSTANTS.nationalScaleCampusCount;
-
-  return {
-    inputs: data,
-    dailyKwhSaved,
-    monthlyKwhSaved,
-    monthlyInrSaved,
-    annualInrSaved,
-    monthlyCo2Kg,
-    staffHoursSavedMonth,
-    peopleReached,
-    national100CampusesAnnualInr,
   };
 }

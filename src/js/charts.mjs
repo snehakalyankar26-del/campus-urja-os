@@ -4,7 +4,14 @@
  */
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const Y_AXIS_TICKS = 4;
 
+/**
+ * Creates an SVG DOM element with the specified attribute map.
+ * @param {string} tag - SVG tag name.
+ * @param {Record<string, string | number>} [attrs] - Element attributes.
+ * @returns {SVGElement}
+ */
 function createSvgEl(tag, attrs = {}) {
   const el = document.createElementNS(SVG_NS, tag);
   for (const [key, val] of Object.entries(attrs)) {
@@ -13,6 +20,11 @@ function createSvgEl(tag, attrs = {}) {
   return el;
 }
 
+/**
+ * Populates an accessible HTML table body using safe textContent cells.
+ * @param {HTMLTableSectionElement | null} tbody - Target table body element.
+ * @param {Array<Array<string | number>>} rows - Matrix of cell values.
+ */
 function renderTableRows(tbody, rows) {
   if (!tbody) return;
   tbody.replaceChildren();
@@ -27,14 +39,23 @@ function renderTableRows(tbody, rows) {
   }
 }
 
+/**
+ * Clears drawn SVG chart primitives while preserving <title> and <desc> accessibility nodes.
+ * @param {SVGElement} svg - Chart container element.
+ */
 function clearChartPrimitives(svg) {
   svg.querySelectorAll('line, path, polyline, rect, text').forEach((node) => node.remove());
 }
 
-function renderYAxisGrid(svg, pad, width, plotH, yMax) {
-  for (let i = 0; i <= 4; i += 1) {
-    const val = Math.round((yMax / 4) * i);
-    const y = pad.top + plotH - (plotH * i) / 4;
+/**
+ * Draws horizontal reference grid lines and numeric Y-axis labels.
+ * @param {SVGElement} svg - Chart container element.
+ * @param {{ pad: { top: number, right: number, bottom: number, left: number }, width: number, plotH: number, yMax: number }} opts
+ */
+function renderYAxisGrid(svg, { pad, width, plotH, yMax }) {
+  for (let i = 0; i <= Y_AXIS_TICKS; i += 1) {
+    const val = Math.round((yMax / Y_AXIS_TICKS) * i);
+    const y = pad.top + plotH - (plotH * i) / Y_AXIS_TICKS;
     svg.appendChild(
       createSvgEl('line', {
         x1: pad.left,
@@ -58,9 +79,9 @@ function renderYAxisGrid(svg, pad, width, plotH, yMax) {
 /**
  * Renders the Hourly Campus Demand vs. Optimized Load vs. Rooftop Solar SVG curve
  * and updates its paired accessible data table.
- * @param {SVGElement | null} svg
+ * @param {SVGElement | null} svg - Target SVG container.
  * @param {Array<{ hour: string, demandKw: number, optimizedKw: number, solarKw: number }>} series
- * @param {HTMLTableSectionElement | null} [tableBody]
+ * @param {HTMLTableSectionElement | null} [tableBody] - Optional table body for screen readers.
  */
 export function renderHourlyChart(svg, series, tableBody = null) {
   if (!svg || !Array.isArray(series) || series.length === 0) return;
@@ -74,7 +95,7 @@ export function renderHourlyChart(svg, series, tableBody = null) {
 
   const maxVal = Math.max(60, ...series.flatMap((d) => [d.demandKw, d.optimizedKw, d.solarKw]));
   const yMax = Math.ceil(maxVal / 20) * 20;
-  renderYAxisGrid(svg, pad, width, plotH, yMax);
+  renderYAxisGrid(svg, { pad, width, plotH, yMax });
 
   const xStep = plotW / Math.max(1, series.length - 1);
   const toPoint = (idx, val) => [
@@ -119,9 +140,9 @@ export function renderHourlyChart(svg, series, tableBody = null) {
 
 /**
  * Renders the Block-Wise Baseline vs. Optimized Load bar chart and updates its data table.
- * @param {SVGElement | null} svg
+ * @param {SVGElement | null} svg - Target SVG container.
  * @param {Array<{ block: string, baselineKw: number, optimizedKw: number }>} blocks
- * @param {HTMLTableSectionElement | null} [tableBody]
+ * @param {HTMLTableSectionElement | null} [tableBody] - Optional table body for screen readers.
  */
 export function renderBlockChart(svg, blocks, tableBody = null) {
   if (!svg || !Array.isArray(blocks) || blocks.length === 0) return;
@@ -135,7 +156,7 @@ export function renderBlockChart(svg, blocks, tableBody = null) {
 
   const maxKw = Math.max(20, ...blocks.map((b) => b.baselineKw));
   const yMax = Math.ceil(maxKw / 10) * 10;
-  renderYAxisGrid(svg, pad, width, plotH, yMax);
+  renderYAxisGrid(svg, { pad, width, plotH, yMax });
 
   const groupW = plotW / blocks.length;
   const barW = Math.min(28, groupW * 0.28);

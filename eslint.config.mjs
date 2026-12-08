@@ -2,7 +2,7 @@ import js from '@eslint/js';
 
 export default [
   {
-    ignores: ['dist/**', 'node_modules/**', '.netlify/**'],
+    ignores: ['dist/**', 'node_modules/**', '.netlify/**', '.lighthouseci/**'],
   },
   js.configs.recommended,
   {
@@ -35,9 +35,15 @@ export default [
       'no-var': 'error',
       'no-nested-ternary': 'error',
       'object-shorthand': 'error',
+      'no-empty': 'error',
+      'no-useless-catch': 'error',
+      'no-else-return': 'error',
+      'default-case': 'error',
       complexity: ['error', 12],
       'max-depth': ['error', 3],
-      'max-lines-per-function': ['error', { max: 65, skipBlankLines: true, skipComments: true }],
+      'max-params': ['error', 4],
+      'max-lines': ['error', { max: 320, skipBlankLines: true, skipComments: true }],
+      'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }],
     },
   },
   {
@@ -45,6 +51,7 @@ export default [
     rules: {
       'max-lines-per-function': 'off',
       complexity: 'off',
+      'max-lines': 'off',
     },
   },
 ];
