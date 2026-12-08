@@ -97,7 +97,9 @@ function checkRateLimit(clientIp, nowMs = Date.now()) {
 function buildResponse(statusCode, body, origin = '', extraHeaders = {}) {
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
     'Cache-Control': 'no-store',
     Vary: 'Origin',
     ...extraHeaders,
@@ -115,13 +117,18 @@ function buildResponse(statusCode, body, origin = '', extraHeaders = {}) {
  * @param {{ httpMethod?: string, headers?: Record<string, string> }} event
  * @returns {{ origin: string, clientIp: string, method: string }}
  */
+function getHeader(headers, lowerName, titleName) {
+  return String(headers[lowerName] || headers[titleName] || '');
+}
+
 function extractRequestMeta(event) {
   const rawHeaders = event?.headers ?? {};
   const forwarded = rawHeaders['x-forwarded-for']?.split(',')[0]?.trim();
   return {
-    origin: rawHeaders.origin || rawHeaders.Origin || '',
+    origin: getHeader(rawHeaders, 'origin', 'Origin'),
     clientIp: rawHeaders['x-nf-client-connection-ip'] || forwarded || '127.0.0.1',
     method: (event?.httpMethod || 'GET').toUpperCase(),
+    contentType: getHeader(rawHeaders, 'content-type', 'Content-Type'),
   };
 }
 
@@ -188,7 +195,7 @@ function handlePostBody(rawBody, origin) {
  * @returns {Promise<{ statusCode: number, headers: Record<string, string>, body: string }>}
  */
 export async function handler(event) {
-  const { origin, clientIp, method } = extractRequestMeta(event);
+  const { origin, clientIp, method, contentType } = extractRequestMeta(event);
 
   if (!isOriginAllowed(origin)) return buildResponse(403, { error: 'Origin not permitted.' });
   if (method === 'OPTIONS') return buildResponse(204, {}, origin);
@@ -206,6 +213,9 @@ export async function handler(event) {
   }
   if (method !== 'POST') {
     return buildResponse(405, { error: 'Method not allowed. Use GET or POST.' }, origin);
+  }
+  if (contentType && !contentType.toLowerCase().includes('application/json')) {
+    return buildResponse(415, { error: 'Content-Type must be application/json.' }, origin);
   }
 
   return handlePostBody(typeof event?.body === 'string' ? event.body : '', origin);

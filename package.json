@@ -8,9 +8,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "build": "node scripts/build.mjs",
-    "test": "node --test --experimental-test-coverage --test-coverage-lines=85 tests/engine.test.mjs tests/validators.test.mjs tests/storage.test.mjs",
+    "test": "node --test --experimental-test-coverage --test-coverage-lines=95 --test-coverage-functions=95 tests/engine.test.mjs tests/validators.test.mjs tests/storage.test.mjs tests/ui.test.mjs",
     "test:e2e": "node tests/e2e.mjs",
-    "audit:sec": "npm audit --audit-level=high",
+    "audit:sec": "npm audit --audit-level=moderate",
     "dev": "npx --yes serve dist"
   },
   "keywords": [

@@ -10,6 +10,7 @@ import {
   syncQueuedTickets,
 } from '../src/js/storage.mjs';
 import { syncTicketWithApi, verifyOptimizationWithApi } from '../src/js/api.mjs';
+import { debounce, translate } from '../src/js/ui.mjs';
 
 test('getDefaultAppState, saveAppState, and loadAppState persist safely in fallback memory', () => {
   const base = getDefaultAppState();
@@ -137,4 +138,50 @@ test('api client verifies optimization and handles HTTP errors cleanly', async (
   };
   const syncThrow = await syncTicketWithApi({ token: 'CU-1' });
   assert.equal(syncThrow, false);
+});
+
+test('storage handles throwing localStorage and malformed JSON cleanly', (t) => {
+  const origStorage = globalThis.localStorage;
+  t.after(() => {
+    globalThis.localStorage = origStorage;
+  });
+
+  globalThis.localStorage = {
+    getItem() {
+      return '{malformed-json';
+    },
+    setItem() {
+      throw new Error('QuotaExceededError');
+    },
+  };
+  const parsedFallback = loadAppState();
+  assert.equal(parsedFallback.lang, 'en');
+  saveAppState(parsedFallback);
+
+  globalThis.localStorage = {
+    getItem() {
+      throw new Error('SecurityError');
+    },
+    setItem() {
+      throw new Error('SecurityError');
+    },
+  };
+  const secFallback = loadAppState();
+  assert.equal(secFallback.theme, 'dark');
+});
+
+test('translate falls back cleanly and debounce coalesces rapid calls', async () => {
+  assert.equal(translate('mr', 'brandTitle'), 'कॅम्पसऊर्जा OS');
+  assert.equal(translate('xx', 'brandTitle'), 'CampusUrja OS');
+  assert.equal(translate('en', 'unknownKeyXYZ'), 'unknownKeyXYZ');
+
+  let calls = 0;
+  const debounced = debounce(() => {
+    calls += 1;
+  }, 15);
+  debounced();
+  debounced();
+  debounced();
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(calls, 1);
 });

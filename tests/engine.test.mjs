@@ -180,4 +180,19 @@ test('Netlify optimize function handles valid, triage, CORS, size limit, and rat
   });
   assert.equal(limited.statusCode, 429);
   assert.equal(limited.headers['Retry-After'], '60');
+
+  const wrongMediaType = await handler({
+    httpMethod: 'POST',
+    headers: { 'content-type': 'text/plain' },
+    body: '{}',
+  });
+  assert.equal(wrongMediaType.statusCode, 415);
+
+  // Trigger IP bucket pruning (MAX_TRACKED_IPS = 1000)
+  resetRateLimiter();
+  for (let idx = 0; idx < 1005; idx += 1) {
+    const ip = `198.51.${Math.floor(idx / 250)}.${idx % 250}`;
+    const res = await handler({ httpMethod: 'GET', headers: { 'x-forwarded-for': ip } });
+    assert.equal(res.statusCode, 200);
+  }
 });

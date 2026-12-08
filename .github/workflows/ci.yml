@@ -31,7 +31,7 @@ jobs:
       - name: Security dependency audit
         run: npm run audit:sec
 
-      - name: Run unit & coverage tests (>=85% line coverage)
+      - name: Run unit & coverage tests (>=95% line/func coverage)
         run: npm test
 
       - name: Build production dist/
