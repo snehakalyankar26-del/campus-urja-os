@@ -44,6 +44,6 @@ jobs:
         run: npm run test:e2e
 
       - name: Run Lighthouse CI on built dist/
-        uses: treosh/lighthouse-ci-action@v12
-        with:
-          configPath: ./lighthouserc.json
+        run: |
+          export CHROME_PATH=$(node -e "import('playwright-core').then(m => process.stdout.write(m.chromium.executablePath()))")
+          npx --yes @lhci/cli@0.14.0 autorun --config=./lighthouserc.json
