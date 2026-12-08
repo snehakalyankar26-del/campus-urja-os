@@ -46,5 +46,4 @@ jobs:
       - name: Run Lighthouse CI on built dist/
         uses: treosh/lighthouse-ci-action@v12
         with:
-          staticDistDir: ./dist
-          budgetPath: ./lighthouserc.json
+          configPath: ./lighthouserc.json
